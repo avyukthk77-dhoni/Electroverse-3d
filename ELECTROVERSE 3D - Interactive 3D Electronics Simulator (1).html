@@ -1,0 +1,3320 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ELECTROVERSE 3D — Interactive 3D Electronics Laboratory</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#060913',
+              surface: '#0c1222',
+              panel: 'rgba(13, 19, 36, 0.84)',
+              border: 'rgba(56, 189, 248, 0.22)',
+              cyan: '#00e5ff',
+              neon: '#00ff88',
+              amber: '#ffb703',
+              danger: '#ff2a5f'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060913;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    .glass-panel {
+      background: rgba(11, 17, 32, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+    }
+    .cyber-glow {
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.28);
+    }
+    .neon-glow {
+      box-shadow: 0 0 18px rgba(0, 255, 136, 0.35);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.65); }
+
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(0, 255, 136, 0.45); }
+      50% { border-color: rgba(0, 229, 255, 0.9); }
+    }
+    .active-sim-ring {
+      animation: pulseBorder 2s infinite;
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+    .selectable-text {
+      user-select: text;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-lab-bg">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="h-14 px-3 md:px-5 flex items-center justify-between border-b border-sky-500/20 bg-slate-950/90 backdrop-blur-md z-30 shrink-0">
+    <div class="flex items-center gap-3">
+      <!-- Mobile Drawer Toggles -->
+      <button id="btn-toggle-left" class="lg:hidden p-2 rounded-lg bg-slate-900 border border-sky-500/30 text-sky-400 hover:bg-sky-500/10" title="Components Library">
+        <i data-lucide="cpu" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-emerald-400 flex items-center justify-center text-slate-950 font-bold shadow-lg shadow-cyan-500/30">
+          <i data-lucide="zap" class="w-5 h-5 fill-slate-950"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display font-bold text-base md:text-lg tracking-wider bg-gradient-to-r from-cyan-300 via-sky-200 to-emerald-300 bg-clip-text text-transparent">
+              ELECTROVERSE 3D
+            </span>
+            <span class="hidden sm:inline-block text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              LAB v2.5
+            </span>
+          </div>
+          <div class="hidden md:flex items-center gap-2 text-[11px] text-slate-400">
+            <input id="project-name-input" type="text" value="DC Motor & Switch Lab" class="bg-transparent border-b border-transparent hover:border-sky-500/40 focus:border-cyan-400 focus:outline-none text-slate-300 font-medium w-44 transition" />
+            <span id="save-status" class="text-[10px] text-emerald-400/80 font-mono">● Synced</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Quick Actions (Templates & Wire Color) -->
+    <div class="hidden xl:flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-800">
+      <span class="text-[11px] font-mono text-slate-400 uppercase mr-1">Wire:</span>
+      <button data-wire-color="#ef4444" class="wire-color-btn w-5 h-5 rounded-full bg-red-500 ring-2 ring-offset-2 ring-offset-slate-950 ring-white transition transform hover:scale-110" title="Red (+VCC / Positive)"></button>
+      <button data-wire-color="#1e293b" class="wire-color-btn w-5 h-5 rounded-full bg-slate-800 border border-slate-500 transition transform hover:scale-110" title="Black (GND / Negative)"></button>
+      <button data-wire-color="#eab308" class="wire-color-btn w-5 h-5 rounded-full bg-yellow-400 transition transform hover:scale-110" title="Yellow (Signal / Control)"></button>
+      <button data-wire-color="#10b981" class="wire-color-btn w-5 h-5 rounded-full bg-emerald-500 transition transform hover:scale-110" title="Green (Data / Ground)"></button>
+      <button data-wire-color="#38bdf8" class="wire-color-btn w-5 h-5 rounded-full bg-sky-400 transition transform hover:scale-110" title="Blue (Aux)"></button>
+    </div>
+
+    <!-- Right Toolbar Controls -->
+    <div class="flex items-center gap-1.5 md:gap-2">
+      <button id="btn-add-components-modal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-display font-bold text-xs shadow-lg shadow-emerald-500/25 transition">
+        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        <span>Add Electric Components</span>
+      </button>
+
+      <button id="btn-templates-modal" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-medium transition">
+        <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Experiments</span>
+      </button>
+
+      <div class="h-5 w-[1px] bg-slate-800 mx-0.5 hidden sm:block"></div>
+
+      <button id="btn-undo" class="p-1.5 md:px-2.5 md:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 text-xs flex items-center gap-1 disabled:opacity-40" title="Undo (Ctrl+Z)">
+        <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+      </button>
+      <button id="btn-redo" class="p-1.5 md:px-2.5 md:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 text-xs flex items-center gap-1 disabled:opacity-40" title="Redo (Ctrl+Y)">
+        <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+      </button>
+
+      <button id="btn-save" class="p-1.5 md:px-2.5 md:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 text-xs flex items-center gap-1" title="Save to Local Lab Storage">
+        <i data-lucide="save" class="w-3.5 h-3.5 text-cyan-400"></i>
+        <span class="hidden md:inline">Save</span>
+      </button>
+
+      <button id="btn-export" class="hidden sm:flex p-1.5 md:px-2.5 md:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 text-xs items-center gap-1" title="Export Circuit JSON / Diagram">
+        <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span class="hidden lg:inline">Export</span>
+      </button>
+
+      <button id="btn-clear" class="p-1.5 md:px-2.5 md:py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-1" title="Clear Workbench">
+        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+      </button>
+
+      <button id="btn-ai-toggle" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 hover:from-cyan-500/30 hover:to-emerald-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-semibold transition shadow-sm">
+        <i data-lucide="bot" class="w-4 h-4 text-emerald-400"></i>
+        <span class="hidden sm:inline">ELECTRO AI</span>
+      </button>
+
+      <button id="btn-toggle-right" class="lg:hidden p-2 rounded-lg bg-slate-900 border border-sky-500/30 text-sky-400 hover:bg-sky-500/10" title="Inspector">
+        <i data-lucide="sliders" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE AREA -->
+  <div class="flex-1 flex relative overflow-hidden">
+
+    <!-- LEFT SIDEBAR: 3D COMPONENTS LIBRARY -->
+    <aside id="left-sidebar" class="w-72 glass-panel border-r border-sky-500/20 flex flex-col z-20 transition-transform duration-300 absolute lg:relative inset-y-0 left-0 -translate-x-full lg:translate-x-0">
+      <div class="p-3 border-b border-slate-800/90">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-display font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+            <i data-lucide="boxes" class="w-3.5 h-3.5"></i> Add Components & Wires
+          </span>
+          <span id="component-count-badge" class="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">24 Items</span>
+        </div>
+        <!-- Search Input -->
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5"></i>
+          <input id="component-search" type="text" placeholder="Search wires, battery, motor..." class="w-full bg-slate-950/90 border border-slate-700/80 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition" />
+        </div>
+        <!-- Category Filter Pills -->
+        <div class="flex gap-1 mt-2 overflow-x-auto pb-1">
+          <button data-cat="all" class="cat-pill active px-2 py-0.5 rounded text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">All</button>
+          <button data-cat="wires" class="cat-pill px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200">Wires</button>
+          <button data-cat="basic" class="cat-pill px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200">Basic</button>
+          <button data-cat="sensors" class="cat-pill px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200">Sensors</button>
+          <button data-cat="advanced" class="cat-pill px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200">Advanced</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Component & Wires Grid -->
+      <div id="library-list" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <!-- Quick Tip Footer -->
+      <div class="p-2.5 border-t border-slate-800/90 bg-slate-950/60 text-[11px] text-slate-400 leading-relaxed">
+        <div class="flex items-center gap-1.5 text-cyan-300 font-semibold mb-0.5">
+          <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i> Quick Controls
+        </div>
+        Click any component or wire tool to build your project. Click <span class="text-red-400 font-mono">+</span> or <span class="text-sky-400 font-mono">-</span> pins to connect wires!
+      </div>
+    </aside>
+
+    <!-- CENTER: 3D INTERACTIVE WORKSPACE -->
+    <main class="flex-1 relative flex flex-col bg-[#050811] overflow-hidden">
+      <!-- 3D WebGL Canvas Container -->
+      <div id="canvas-container" class="w-full h-full relative cursor-grab active:cursor-grabbing"></div>
+
+      <!-- TOP-LEFT FLOATING TELEMETRY & STATUS HUD -->
+      <div class="absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none z-10 max-w-[calc(100%-24px)]">
+        <!-- Live Circuit Status Pill -->
+        <div id="circuit-status-badge" class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 pointer-events-auto">
+          <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+          <span id="status-text" class="text-xs font-mono font-semibold text-slate-300">STANDBY — READY</span>
+        </div>
+
+        <!-- Live Meters -->
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-4 pointer-events-auto font-mono text-xs">
+          <div class="flex items-center gap-1.5" title="Circuit Supply Voltage">
+            <span class="text-slate-400">V:</span>
+            <span id="hud-voltage" class="text-cyan-300 font-bold">0.00 V</span>
+          </div>
+          <div class="flex items-center gap-1.5" title="Total Circuit Current">
+            <span class="text-slate-400">I:</span>
+            <span id="hud-current" class="text-emerald-400 font-bold">0.00 A</span>
+          </div>
+          <div class="flex items-center gap-1.5 hidden sm:flex" title="Total Power Dissipation">
+            <span class="text-slate-400">P:</span>
+            <span id="hud-power" class="text-amber-300 font-bold">0.00 W</span>
+          </div>
+        </div>
+
+        <!-- Explicit Lock Moving Pill in Top HUD -->
+        <button id="hud-lock-moving" class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5 pointer-events-auto text-xs font-medium text-slate-200 hover:border-amber-400/50 transition" title="Lock 360° Camera Rotation & Component Dragging (L)">
+          <i data-lucide="unlock" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>Lock 360° View: OFF</span>
+        </button>
+      </div>
+
+      <!-- TOP-RIGHT CAMERA & WIRE TOOLBAR -->
+      <div class="absolute top-3 right-3 flex flex-col gap-2 z-10">
+        <div class="glass-panel p-1.5 rounded-xl flex flex-col gap-1">
+          <button id="cam-reset" class="p-2 rounded-lg hover:bg-sky-500/20 text-slate-300 hover:text-cyan-300 transition" title="Reset Camera View (R)">
+            <i data-lucide="compass" class="w-4 h-4"></i>
+          </button>
+          <button id="cam-top" class="p-2 rounded-lg hover:bg-sky-500/20 text-slate-300 hover:text-cyan-300 transition" title="Top-Down Blueprint View">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          </button>
+          <button id="toggle-labels" class="p-2 rounded-lg bg-sky-500/20 text-cyan-300 transition" title="Toggle 3D Pin Labels">
+            <i data-lucide="tag" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-lock-workspace" class="p-2 rounded-lg hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 transition" title="Lock/Unlock Component Moving (L)">
+            <i data-lucide="unlock" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-fullscreen" class="p-2 rounded-lg hover:bg-sky-500/20 text-slate-300 hover:text-cyan-300 transition" title="Toggle Fullscreen">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Mobile/Compact Wire Color Picker -->
+        <div class="xl:hidden glass-panel p-1.5 rounded-xl flex flex-col items-center gap-1.5">
+          <button data-wire-color="#ef4444" class="wire-color-btn w-4 h-4 rounded-full bg-red-500 ring-2 ring-white"></button>
+          <button data-wire-color="#1e293b" class="wire-color-btn w-4 h-4 rounded-full bg-slate-800 border border-slate-500"></button>
+          <button data-wire-color="#eab308" class="wire-color-btn w-4 h-4 rounded-full bg-yellow-400"></button>
+          <button data-wire-color="#10b981" class="wire-color-btn w-4 h-4 rounded-full bg-emerald-500"></button>
+        </div>
+      </div>
+
+      <!-- WIRE CONNECTION MODE BANNER -->
+      <div id="wiring-banner" class="hidden absolute top-16 left-1/2 -translate-x-1/2 glass-panel border-cyan-400 px-4 py-2 rounded-full flex items-center gap-3 z-20 shadow-lg shadow-cyan-500/20">
+        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+        <span id="wiring-banner-text" class="text-xs font-medium text-cyan-200">Select destination terminal pin to complete wire...</span>
+        <button id="btn-cancel-wire" class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30">Cancel (Esc)</button>
+      </div>
+
+      <!-- SHORT CIRCUIT / DIAGNOSTIC TOAST ALERT -->
+      <div id="diagnostic-alert" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 max-w-lg w-[92%] glass-panel border-rose-500/60 bg-rose-950/85 px-4 py-3 rounded-xl flex items-start gap-3 z-20 shadow-2xl">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-rose-400 shrink-0 mt-0.5"></i>
+        <div class="flex-1 text-xs">
+          <div id="diag-title" class="font-bold text-rose-200 uppercase tracking-wide">Circuit Diagnostic Warning</div>
+          <div id="diag-message" class="text-rose-100/90 mt-0.5 leading-relaxed">Short circuit detected!</div>
+        </div>
+        <button id="btn-close-diag" class="text-rose-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <!-- 3D FLOATING HTML LABELS LAYER -->
+      <div id="labels-layer" class="pointer-events-none absolute inset-0 overflow-hidden z-0"></div>
+
+      <!-- BOTTOM SIMULATION CONTROL DOCK -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-3xl">
+        <div class="glass-panel rounded-2xl px-3 py-2 md:px-4 md:py-2.5 flex flex-wrap items-center justify-between gap-2 border border-sky-500/30">
+          <!-- Power Controls -->
+          <div class="flex items-center gap-2">
+            <button id="btn-power" class="px-4 py-2 rounded-xl font-display font-bold text-xs tracking-wider uppercase flex items-center gap-2 transition bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25">
+              <i data-lucide="power" class="w-4 h-4"></i>
+              <span id="btn-power-text">POWER ON</span>
+            </button>
+
+            <button id="btn-pause" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition">
+              <i data-lucide="pause" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span class="hidden sm:inline">Pause</span>
+            </button>
+
+            <button id="btn-reset-sim" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition" title="Reset Simulation State">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span class="hidden sm:inline">Reset</span>
+            </button>
+          </div>
+
+          <!-- Simulation Speed & Electron Flow Toggle -->
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5 bg-slate-950/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+              <i data-lucide="gauge" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span class="text-[11px] text-slate-400 hidden md:inline">Speed:</span>
+              <input id="sim-speed" type="range" min="0.25" max="2.5" step="0.25" value="1" class="w-16 md:w-20 accent-cyan-400 cursor-pointer" />
+              <span id="sim-speed-val" class="text-[11px] font-mono text-cyan-300 w-8">1.0x</span>
+            </div>
+
+            <button id="btn-flow-anim" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-medium flex items-center gap-1.5" title="Toggle Electron Flow Particles">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span class="hidden md:inline">Electrons</span>
+            </button>
+
+            <button id="dock-lock-moving" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition" title="Freeze 360° Rotation & Component Movement">
+              <i data-lucide="unlock" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>Lock 360° Moving</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: COMPONENT INSPECTOR & ELECTRO AI -->
+    <aside id="right-sidebar" class="w-80 glass-panel border-l border-sky-500/20 flex flex-col z-20 transition-transform duration-300 absolute lg:relative inset-y-0 right-0 translate-x-full lg:translate-x-0">
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-800">
+        <button id="tab-inspector" class="flex-1 py-2.5 text-xs font-display font-bold uppercase tracking-wider text-cyan-300 border-b-2 border-cyan-400 bg-cyan-500/5 flex items-center justify-center gap-1.5">
+          <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Inspector
+        </button>
+        <button id="tab-ai" class="flex-1 py-2.5 text-xs font-display font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5">
+          <i data-lucide="bot" class="w-3.5 h-3.5 text-emerald-400"></i> ELECTRO AI
+        </button>
+      </div>
+
+      <!-- TAB 1: COMPONENT PROPERTIES INSPECTOR -->
+      <div id="panel-inspector" class="flex-1 overflow-y-auto p-3.5 space-y-4">
+        <!-- Empty Selection State -->
+        <div id="inspector-empty" class="text-center py-8 px-3">
+          <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto mb-3 text-cyan-400">
+            <i data-lucide="mouse-pointer" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-sm font-semibold text-slate-200">No Component Selected</h3>
+          <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+            Click any 3D component on the workbench to inspect its voltage, current, RPM, resistance, or toggle switches.
+          </p>
+
+          <!-- Circuit Summary Card -->
+          <div class="mt-6 text-left bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-2">
+            <div class="text-[11px] font-mono uppercase text-cyan-400 font-semibold">Workbench Telemetry</div>
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">Placed Parts:</span>
+              <span id="stat-parts" class="font-mono text-slate-200">0</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">Active Wires:</span>
+              <span id="stat-wires" class="font-mono text-slate-200">0</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-400">Loop Topology:</span>
+              <span id="stat-loop" class="font-mono text-amber-300">Open</span>
+            </div>
+            <div id="circuit-explanation-box" class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300 leading-relaxed">
+              Build a closed loop from Battery (+) through a load to Battery (-) and press POWER ON.
+            </div>
+          </div>
+        </div>
+
+        <!-- Selected Component Details -->
+        <div id="inspector-content" class="hidden space-y-4">
+          <div class="bg-slate-950/85 border border-sky-500/25 rounded-xl p-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span id="insp-category" class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">BASIC</span>
+                <h2 id="insp-name" class="text-base font-display font-bold text-white mt-1">DC Motor</h2>
+              </div>
+              <div class="flex items-center gap-1">
+                <button id="insp-lock" class="p-1.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-700 text-slate-300" title="Lock/Unlock Position">
+                  <i data-lucide="unlock" class="w-4 h-4"></i>
+                </button>
+                <button id="insp-rotate" class="p-1.5 rounded-lg bg-slate-900 hover:bg-sky-500/20 border border-slate-700 text-cyan-300" title="Rotate 45° (Space)">
+                  <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                </button>
+                <button id="insp-delete" class="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300" title="Delete Component (Del)">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <p id="insp-desc" class="text-xs text-slate-400 mt-2 leading-relaxed">
+              Converts direct current electrical energy into rotational mechanical motion.
+            </p>
+          </div>
+
+          <!-- Interactive Controls for Selected Component (Dynamic) -->
+          <div id="insp-controls" class="bg-slate-900/70 border border-slate-800 rounded-xl p-3 space-y-3">
+            <!-- Injected dynamically based on component type -->
+          </div>
+
+          <!-- Real-time Electrical Readings -->
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="text-[11px] font-mono uppercase text-emerald-400 font-semibold flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-3.5 h-3.5"></i> Live Electrical Metrics
+            </div>
+            <div id="insp-metrics" class="grid grid-cols-2 gap-2 pt-1 font-mono text-xs">
+              <!-- Injected dynamically -->
+            </div>
+          </div>
+
+          <!-- Terminal Pinout Guide -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] font-mono uppercase text-slate-400 font-semibold mb-2">Terminals & Wiring</div>
+            <div id="insp-terminals" class="space-y-1.5 text-xs">
+              <!-- Injected dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ELECTRO AI ASSISTANT -->
+      <div id="panel-ai" class="hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-3 bg-gradient-to-r from-cyan-950/60 to-emerald-950/50 border-b border-sky-500/20 flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300 shrink-0">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <div class="text-xs font-display font-bold text-white">ELECTRO AI Tutor</div>
+            <div class="text-[10px] text-emerald-300">Live Circuit Diagnostics & Lab Guide</div>
+          </div>
+        </div>
+
+        <!-- Chat Messages -->
+        <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs selectable-text">
+          <div class="bg-slate-900/90 border border-sky-500/20 rounded-xl p-2.5 text-slate-200 leading-relaxed">
+            👋 Welcome to <strong>ELECTROVERSE 3D</strong>! I am <strong>ELECTRO AI</strong>, your virtual electronics engineer.
+            <br><br>
+            Ask me how to wire components, diagnose why a motor isn't spinning, or click a quick prompt below!
+          </div>
+        </div>
+
+        <!-- Quick Question Prompts -->
+        <div class="px-3 py-2 border-t border-slate-800/80 bg-slate-950/50 flex gap-1.5 overflow-x-auto">
+          <button class="ai-quick-btn shrink-0 px-2 py-1 rounded-md bg-slate-900 hover:bg-sky-500/20 border border-slate-700 text-[10px] text-cyan-300">
+            Diagnose my circuit
+          </button>
+          <button class="ai-quick-btn shrink-0 px-2 py-1 rounded-md bg-slate-900 hover:bg-sky-500/20 border border-slate-700 text-[10px] text-cyan-300">
+            How to connect Battery, Switch & Motor?
+          </button>
+          <button class="ai-quick-btn shrink-0 px-2 py-1 rounded-md bg-slate-900 hover:bg-sky-500/20 border border-slate-700 text-[10px] text-cyan-300">
+            Why do LEDs need resistors?
+          </button>
+        </div>
+
+        <!-- Chat Input -->
+        <form id="ai-chat-form" class="p-2.5 border-t border-slate-800 bg-slate-950/90 flex gap-2">
+          <input id="ai-chat-input" type="text" placeholder="Ask ELECTRO AI anything..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          </button>
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  <!-- CIRCUIT EXPERIMENTS / TEMPLATES MODAL -->
+  <div id="templates-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel border-sky-500/30 rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-cyan-300">
+            <i data-lucide="flask-conical" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="font-display font-bold text-base text-white">Interactive Circuit Experiments & Templates</h2>
+            <p class="text-xs text-slate-400">Load a pre-wired 3D circuit onto the workbench to test and modify</p>
+          </div>
+        </div>
+        <button id="btn-close-templates" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="templates-grid" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Populated via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD ELECTRIC COMPONENTS & WIRES PROJECT BUILDER MODAL -->
+  <div id="add-components-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel border-cyan-500/40 rounded-2xl max-w-5xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Modal Header -->
+      <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-950/80">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center text-slate-950 font-bold shadow-md">
+            <i data-lucide="cpu" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="font-display font-bold text-base text-white">Add Electric Components & Wires to Project</h2>
+            <p class="text-xs text-slate-400">Select components or jumper wires below to place onto your 3D workbench</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-start-blank-project" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition" title="Clear workbench to start a fresh custom circuit">
+            <i data-lucide="file-plus" class="w-3.5 h-3.5"></i> New Blank Workbench
+          </button>
+          <button id="btn-close-add-components" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter & Search Bar inside Modal -->
+      <div class="px-4 py-3 border-b border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1.5">
+          <button data-modal-cat="all" class="modal-cat-pill active px-3 py-1 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">All Items</button>
+          <button data-modal-cat="wires" class="modal-cat-pill px-3 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-white">Connecting Wires</button>
+          <button data-modal-cat="basic" class="modal-cat-pill px-3 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-white">Basic Components</button>
+          <button data-modal-cat="sensors" class="modal-cat-pill px-3 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-white">Sensors & Solar</button>
+          <button data-modal-cat="advanced" class="modal-cat-pill px-3 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-white">Advanced & Motors</button>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+          <input id="modal-component-search" type="text" placeholder="Filter components or wires..." class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+
+      <!-- Connecting Wires Quick-Select Strip -->
+      <div class="px-4 py-3 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] uppercase">Wires & Jumpers</span>
+          <span class="text-xs text-slate-300 font-medium">Pick a wire color & click any two component pins on the 3D bench to connect:</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-pick-wire="#ef4444" class="modal-wire-pick px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-300 text-xs font-mono flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Red (+VCC)
+          </button>
+          <button data-pick-wire="#1e293b" class="modal-wire-pick px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-mono flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400"></span> Black (GND)
+          </button>
+          <button data-pick-wire="#eab308" class="modal-wire-pick px-2.5 py-1 rounded-lg bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-500/40 text-yellow-300 text-xs font-mono flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span> Yellow (Signal)
+          </button>
+          <button data-pick-wire="#10b981" class="modal-wire-pick px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-mono flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Green (Data)
+          </button>
+          <button data-pick-wire="#38bdf8" class="modal-wire-pick px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-mono flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> Blue (Aux)
+          </button>
+        </div>
+      </div>
+
+      <!-- Full Grid of All Electric Components & Wire Spools -->
+      <div id="modal-components-grid" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ELECTRONIC COMPONENT CATALOG & SPECIFICATIONS
+    // =========================================================================
+    const COMPONENT_CATALOG = {
+      jumper_wire: {
+        id: 'jumper_wire',
+        name: 'Insulated Jumper Wires (3D)',
+        category: 'wires',
+        isWireTool: true,
+        description: 'Flexible copper conductor wires (Red, Black, Yellow, Green, Blue) to link positive and negative component terminals.',
+        voltageRating: '600V Insulated',
+        currentRating: '10A Max',
+        defaultProps: {},
+        terminals: []
+      },
+      battery: {
+        id: 'battery',
+        name: 'DC Battery Pack',
+        category: 'basic',
+        description: 'Provides regulated direct current (DC) electromotive force. Select 1.5V, 3V, 9V, or 12V output.',
+        voltageRating: '1.5V – 12V',
+        currentRating: '2.5A Max',
+        defaultProps: { voltage: 9, capacityMah: 2200, internalResistance: 0.4 },
+        terminals: [
+          { id: 'pos', label: '+VCC', polarity: 'positive', offset: [-0.45, 0.95, 0], color: 0xff3b3b },
+          { id: 'neg', label: 'GND -', polarity: 'negative', offset: [0.45, 0.95, 0], color: 0x38bdf8 }
+        ]
+      },
+      switch: {
+        id: 'switch',
+        name: 'ON/OFF Rocker Switch',
+        category: 'basic',
+        description: 'Classic SPST rocker switch (I / O). Click the switch or use the Inspector to toggle power ON or OFF.',
+        voltageRating: '24V DC',
+        currentRating: '5.0A',
+        defaultProps: { isOn: true },
+        terminals: [
+          { id: 't1', label: 'IN', polarity: 'neutral', offset: [-0.75, 0.35, 0], color: 0xfacc15 },
+          { id: 't2', label: 'OUT', polarity: 'neutral', offset: [0.75, 0.35, 0], color: 0xfacc15 }
+        ]
+      },
+      dc_motor: {
+        id: 'dc_motor',
+        name: 'DC Motor (3-6V)',
+        category: 'basic',
+        description: 'Classic hobby brushed DC motor (3-6V). Converts electrical power into smooth shaft rotation.',
+        voltageRating: '3V – 12V',
+        currentRating: '0.8A',
+        defaultProps: { resistance: 12, kvRating: 220, rpm: 0 },
+        terminals: [
+          { id: 'pos', label: 'M+', polarity: 'positive', offset: [-0.95, 0.45, -0.25], color: 0xff3b3b },
+          { id: 'neg', label: 'M-', polarity: 'negative', offset: [-0.95, 0.45, 0.25], color: 0x38bdf8 }
+        ]
+      },
+      led_red: {
+        id: 'led_red',
+        name: 'LED (Red / Multi-Color)',
+        category: 'basic',
+        description: 'Light Emitting Diode. Emits photons when forward-biased above 2.0V. Use a resistor to prevent burnout!',
+        voltageRating: '2.0V Vf',
+        currentRating: '20mA (Max 35mA)',
+        defaultProps: { forwardVoltage: 2.0, maxCurrent: 0.035, ledColor: '#ff2a5f', burnedOut: false },
+        terminals: [
+          { id: 'anode', label: 'Anode (+)', polarity: 'positive', offset: [-0.25, 0.15, 0], color: 0xff3b3b },
+          { id: 'cathode', label: 'Cathode (-)', polarity: 'negative', offset: [0.25, 0.15, 0], color: 0x38bdf8 }
+        ]
+      },
+      resistor: {
+        id: 'resistor',
+        name: 'Carbon Film Resistor',
+        category: 'basic',
+        description: 'Limits electric current flow and divides voltage according to Ohm’s Law (V = I × R).',
+        voltageRating: '250V Max',
+        currentRating: '0.5W',
+        defaultProps: { resistance: 220 },
+        terminals: [
+          { id: 't1', label: 'Pin A', polarity: 'neutral', offset: [-0.85, 0.3, 0], color: 0xfacc15 },
+          { id: 't2', label: 'Pin B', polarity: 'neutral', offset: [0.85, 0.3, 0], color: 0xfacc15 }
+        ]
+      },
+      bulb: {
+        id: 'bulb',
+        name: 'Incandescent Lamp',
+        category: 'basic',
+        description: 'Heats a tungsten filament until it glows warmly. Non-polarized resistive load.',
+        voltageRating: '12V DC',
+        currentRating: '0.5A',
+        defaultProps: { resistance: 18 },
+        terminals: [
+          { id: 't1', label: 'Tip', polarity: 'neutral', offset: [-0.55, 0.25, 0], color: 0xfacc15 },
+          { id: 't2', label: 'Ring', polarity: 'neutral', offset: [0.55, 0.25, 0], color: 0xfacc15 }
+        ]
+      },
+      buzzer: {
+        id: 'buzzer',
+        name: 'Piezo Buzzer',
+        category: 'basic',
+        description: 'Emits an audible 2.4kHz tone when energized with DC voltage.',
+        voltageRating: '3V – 12V',
+        currentRating: '30mA',
+        defaultProps: { resistance: 150, frequency: 2400 },
+        terminals: [
+          { id: 'pos', label: '+', polarity: 'positive', offset: [-0.4, 0.25, 0], color: 0xff3b3b },
+          { id: 'neg', label: '-', polarity: 'negative', offset: [0.4, 0.25, 0], color: 0x38bdf8 }
+        ]
+      },
+      push_button: {
+        id: 'push_button',
+        name: 'Tactile Push Button',
+        category: 'basic',
+        description: 'Momentary switch that closes the circuit while pressed or toggled.',
+        voltageRating: '12V DC',
+        currentRating: '50mA',
+        defaultProps: { isOn: false },
+        terminals: [
+          { id: 't1', label: 'A', polarity: 'neutral', offset: [-0.5, 0.25, 0], color: 0xfacc15 },
+          { id: 't2', label: 'B', polarity: 'neutral', offset: [0.5, 0.25, 0], color: 0xfacc15 }
+        ]
+      },
+      capacitor: {
+        id: 'capacitor',
+        name: 'Electrolytic Capacitor',
+        category: 'basic',
+        description: 'Stores electrical energy in an electrostatic field; smooths voltage ripples.',
+        voltageRating: '25V',
+        currentRating: '100µF',
+        defaultProps: { capacitanceUf: 100, charge: 0 },
+        terminals: [
+          { id: 'pos', label: '+', polarity: 'positive', offset: [-0.25, 0.15, 0], color: 0xff3b3b },
+          { id: 'neg', label: '-', polarity: 'negative', offset: [0.25, 0.15, 0], color: 0x38bdf8 }
+        ]
+      },
+      diode: {
+        id: 'diode',
+        name: 'Rectifier Diode (1N4007)',
+        category: 'basic',
+        description: 'One-way valve for electric current. Blocks reverse polarity.',
+        voltageRating: '1000V PIV',
+        currentRating: '1.0A',
+        defaultProps: { forwardVoltage: 0.7 },
+        terminals: [
+          { id: 'anode', label: 'Anode (+)', polarity: 'positive', offset: [-0.75, 0.25, 0], color: 0xff3b3b },
+          { id: 'cathode', label: 'Cathode (-)', polarity: 'negative', offset: [0.75, 0.25, 0], color: 0x38bdf8 }
+        ]
+      },
+      potentiometer: {
+        id: 'potentiometer',
+        name: 'Rotary Potentiometer',
+        category: 'sensors',
+        description: 'Variable resistor (0Ω to 10kΩ) for controlling motor speed or LED brightness.',
+        voltageRating: '15V DC',
+        currentRating: '0.2W',
+        defaultProps: { resistance: 500, maxResistance: 1000 },
+        terminals: [
+          { id: 't1', label: 'IN', polarity: 'neutral', offset: [-0.55, 0.25, 0.4], color: 0xfacc15 },
+          { id: 't2', label: 'WIPER', polarity: 'neutral', offset: [0.55, 0.25, 0.4], color: 0x10b981 }
+        ]
+      },
+      ldr: {
+        id: 'ldr',
+        name: 'Photoresistor (LDR)',
+        category: 'sensors',
+        description: 'Light-Dependent Resistor. Resistance drops when exposed to bright light.',
+        voltageRating: '12V DC',
+        currentRating: '0.1W',
+        defaultProps: { lightLevel: 80, resistance: 200 },
+        terminals: [
+          { id: 't1', label: 'L1', polarity: 'neutral', offset: [-0.35, 0.15, 0], color: 0xfacc15 },
+          { id: 't2', label: 'L2', polarity: 'neutral', offset: [0.35, 0.15, 0], color: 0xfacc15 }
+        ]
+      },
+      thermistor: {
+        id: 'thermistor',
+        name: 'NTC Thermistor',
+        category: 'sensors',
+        description: 'Temperature-sensitive resistor whose resistance decreases as temperature rises.',
+        voltageRating: '12V DC',
+        currentRating: '0.1W',
+        defaultProps: { tempC: 25, resistance: 500 },
+        terminals: [
+          { id: 't1', label: 'T1', polarity: 'neutral', offset: [-0.35, 0.15, 0], color: 0xfacc15 },
+          { id: 't2', label: 'T2', polarity: 'neutral', offset: [0.35, 0.15, 0], color: 0xfacc15 }
+        ]
+      },
+      solar_panel: {
+        id: 'solar_panel',
+        name: 'Photovoltaic Solar Cell',
+        category: 'sensors',
+        description: 'Converts ambient light energy directly into DC electrical power.',
+        voltageRating: '6V DC',
+        currentRating: '0.5A',
+        defaultProps: { voltage: 6, sunIntensity: 100, internalResistance: 2 },
+        terminals: [
+          { id: 'pos', label: '+PV', polarity: 'positive', offset: [-0.7, 0.25, 0.65], color: 0xff3b3b },
+          { id: 'neg', label: '-PV', polarity: 'negative', offset: [0.7, 0.25, 0.65], color: 0x38bdf8 }
+        ]
+      },
+      rgb_led: {
+        id: 'rgb_led',
+        name: 'RGB Tri-Color LED',
+        category: 'advanced',
+        description: 'Combines Red, Green, and Blue emitters in one package.',
+        voltageRating: '2.2V – 3.2V',
+        currentRating: '60mA',
+        defaultProps: { forwardVoltage: 2.2, maxCurrent: 0.06, ledColor: '#00e5ff', burnedOut: false },
+        terminals: [
+          { id: 'anode', label: 'R/G/B (+)', polarity: 'positive', offset: [-0.3, 0.15, 0], color: 0xff3b3b },
+          { id: 'cathode', label: 'GND (-)', polarity: 'negative', offset: [0.3, 0.15, 0], color: 0x38bdf8 }
+        ]
+      },
+      arduino: {
+        id: 'arduino',
+        name: 'Arduino UNO R3',
+        category: 'advanced',
+        description: 'ATmega328P microcontroller board providing regulated 5V output and programmable digital I/O.',
+        voltageRating: '5V Regulated',
+        currentRating: '500mA',
+        defaultProps: { voltage: 5, internalResistance: 0.5 },
+        terminals: [
+          { id: 'pos', label: '5V / D13', polarity: 'positive', offset: [-0.65, 0.35, -0.75], color: 0xff3b3b },
+          { id: 'neg', label: 'GND', polarity: 'negative', offset: [0.15, 0.35, -0.75], color: 0x38bdf8 }
+        ]
+      },
+      breadboard: {
+        id: 'breadboard',
+        name: 'Solderless Breadboard',
+        category: 'advanced',
+        description: '400-tie-point prototyping board with interconnected power rails and terminal strips.',
+        voltageRating: '30V Max',
+        currentRating: '1.0A',
+        defaultProps: { resistance: 0.05 },
+        terminals: [
+          { id: 't1', label: 'RAIL A', polarity: 'neutral', offset: [-1.3, 0.25, -0.65], color: 0xff3b3b },
+          { id: 't2', label: 'RAIL B', polarity: 'neutral', offset: [1.3, 0.25, -0.65], color: 0x38bdf8 }
+        ]
+      },
+      transistor: {
+        id: 'transistor',
+        name: 'NPN Transistor (2N2222)',
+        category: 'advanced',
+        description: 'Semiconductor switch and current amplifier with Base, Collector, and Emitter.',
+        voltageRating: '40V',
+        currentRating: '600mA',
+        defaultProps: { resistance: 5 },
+        terminals: [
+          { id: 't1', label: 'Collector', polarity: 'neutral', offset: [-0.35, 0.15, 0], color: 0xfacc15 },
+          { id: 't2', label: 'Emitter', polarity: 'neutral', offset: [0.35, 0.15, 0], color: 0x38bdf8 }
+        ]
+      },
+      relay: {
+        id: 'relay',
+        name: '5V SPDT Power Relay',
+        category: 'advanced',
+        description: 'Electromagnetic switch allowing low-power signals to control high-current loads.',
+        voltageRating: '5V Coil / 24V Load',
+        currentRating: '10A',
+        defaultProps: { isOn: true },
+        terminals: [
+          { id: 't1', label: 'COM', polarity: 'neutral', offset: [-0.55, 0.25, 0], color: 0xfacc15 },
+          { id: 't2', label: 'NO', polarity: 'neutral', offset: [0.55, 0.25, 0], color: 0x10b981 }
+        ]
+      },
+      servo_motor: {
+        id: 'servo_motor',
+        name: 'SG90 Micro Servo',
+        category: 'advanced',
+        description: 'Geared rotary actuator with closed-loop position feedback (0° – 180°).',
+        voltageRating: '4.8V – 6V',
+        currentRating: '0.4A',
+        defaultProps: { resistance: 18, kvRating: 140, rpm: 0 },
+        terminals: [
+          { id: 'pos', label: 'VCC (+)', polarity: 'positive', offset: [-0.6, 0.25, 0.45], color: 0xff3b3b },
+          { id: 'neg', label: 'GND (-)', polarity: 'negative', offset: [0.6, 0.25, 0.45], color: 0x38bdf8 }
+        ]
+      },
+      stepper_motor: {
+        id: 'stepper_motor',
+        name: 'NEMA-17 Stepper Motor',
+        category: 'advanced',
+        description: 'Brushless precision motor dividing full rotation into 200 discrete steps.',
+        voltageRating: '12V DC',
+        currentRating: '1.2A',
+        defaultProps: { resistance: 15, kvRating: 120, rpm: 0 },
+        terminals: [
+          { id: 'pos', label: 'COIL +', polarity: 'positive', offset: [-0.7, 0.25, 0.65], color: 0xff3b3b },
+          { id: 'neg', label: 'COIL -', polarity: 'negative', offset: [0.7, 0.25, 0.65], color: 0x38bdf8 }
+        ]
+      },
+      multimeter: {
+        id: 'multimeter',
+        name: 'Digital Multimeter',
+        category: 'advanced',
+        description: 'Measures real-time circuit Voltage (V), Current (A), and Continuity.',
+        voltageRating: '600V CAT III',
+        currentRating: '10A Fused',
+        defaultProps: { resistance: 0.01 },
+        terminals: [
+          { id: 't1', label: 'VΩmA (+)', polarity: 'positive', offset: [-0.45, 0.25, 0.75], color: 0xff3b3b },
+          { id: 't2', label: 'COM (-)', polarity: 'negative', offset: [0.45, 0.25, 0.75], color: 0x38bdf8 }
+        ]
+      },
+      battery_holder: {
+        id: 'battery_holder',
+        name: '4×AA Battery Holder (6V)',
+        category: 'basic',
+        description: 'Series-wired 4-cell AA enclosure outputting 6.0V DC with built-in leads.',
+        voltageRating: '6.0V DC',
+        currentRating: '2.0A',
+        defaultProps: { voltage: 6, capacityMah: 2500, internalResistance: 0.6 },
+        terminals: [
+          { id: 'pos', label: '+6V', polarity: 'positive', offset: [-0.85, 0.35, 0], color: 0xff3b3b },
+          { id: 'neg', label: 'GND', polarity: 'negative', offset: [0.85, 0.35, 0], color: 0x38bdf8 }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. PRE-BUILT CIRCUIT EXPERIMENTS / TEMPLATES
+    // =========================================================================
+    const CIRCUIT_TEMPLATES = [
+      {
+        id: 'motor_switch',
+        title: 'Battery + Switch + DC Motor',
+        difficulty: 'Beginner',
+        desc: 'Classic motorized circuit. Toggle the switch ON/OFF to spin the 3D DC motor rotor.',
+        components: [
+          { uid: 'bat1', type: 'battery', pos: [-3.5, 0, 1.5], rot: 0, props: { voltage: 9 } },
+          { uid: 'sw1', type: 'switch', pos: [0, 0, -2.0], rot: 0, props: { isOn: true } },
+          { uid: 'mot1', type: 'dc_motor', pos: [3.5, 0, 1.5], rot: Math.PI, props: { resistance: 12, kvRating: 220 } }
+        ],
+        wires: [
+          { from: 'bat1:pos', to: 'sw1:t1', color: '#ef4444' },
+          { from: 'sw1:t2', to: 'mot1:pos', color: '#eab308' },
+          { from: 'mot1:neg', to: 'bat1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'battery_bulb',
+        title: 'Battery + Incandescent Bulb',
+        difficulty: 'Beginner',
+        desc: 'Simple closed loop powering a warm tungsten filament lamp.',
+        components: [
+          { uid: 'bat1', type: 'battery', pos: [-2.8, 0, 0], rot: 0, props: { voltage: 9 } },
+          { uid: 'bulb1', type: 'bulb', pos: [2.8, 0, 0], rot: 0, props: { resistance: 18 } }
+        ],
+        wires: [
+          { from: 'bat1:pos', to: 'bulb1:t1', color: '#ef4444' },
+          { from: 'bulb1:t2', to: 'bat1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'led_resistor',
+        title: 'LED + Current-Limiting Resistor',
+        difficulty: 'Beginner',
+        desc: 'Protects a Red LED from overcurrent using a 220Ω resistor on a 9V supply.',
+        components: [
+          { uid: 'bat1', type: 'battery', pos: [-3.5, 0, 1.2], rot: 0, props: { voltage: 9 } },
+          { uid: 'res1', type: 'resistor', pos: [0, 0, -1.8], rot: 0, props: { resistance: 220 } },
+          { uid: 'led1', type: 'led_red', pos: [3.5, 0, 1.2], rot: 0, props: { forwardVoltage: 2.0, maxCurrent: 0.035, ledColor: '#ff2a5f' } }
+        ],
+        wires: [
+          { from: 'bat1:pos', to: 'res1:t1', color: '#ef4444' },
+          { from: 'res1:t2', to: 'led1:anode', color: '#eab308' },
+          { from: 'led1:cathode', to: 'bat1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'series_leds',
+        title: 'Series Dual-LED Circuit',
+        difficulty: 'Intermediate',
+        desc: 'Two LEDs connected end-to-end sharing identical current across a 9V battery.',
+        components: [
+          { uid: 'bat1', type: 'battery', pos: [-4, 0, 1.5], rot: 0, props: { voltage: 9 } },
+          { uid: 'res1', type: 'resistor', pos: [-1.5, 0, -2], rot: 0, props: { resistance: 220 } },
+          { uid: 'led1', type: 'led_red', pos: [1.5, 0, -2], rot: 0, props: { forwardVoltage: 2.0, maxCurrent: 0.035, ledColor: '#ff2a5f' } },
+          { uid: 'led2', type: 'rgb_led', pos: [4, 0, 1.5], rot: 0, props: { forwardVoltage: 2.2, maxCurrent: 0.06, ledColor: '#00ff88' } }
+        ],
+        wires: [
+          { from: 'bat1:pos', to: 'res1:t1', color: '#ef4444' },
+          { from: 'res1:t2', to: 'led1:anode', color: '#eab308' },
+          { from: 'led1:cathode', to: 'led2:anode', color: '#10b981' },
+          { from: 'led2:cathode', to: 'bat1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'parallel_leds',
+        title: 'Parallel Branch Circuit',
+        difficulty: 'Intermediate',
+        desc: 'Independent parallel branches powering both a Lamp and a DC Motor simultaneously.',
+        components: [
+          { uid: 'bat1', type: 'battery', pos: [-4, 0, 0], rot: 0, props: { voltage: 9 } },
+          { uid: 'sw1', type: 'switch', pos: [-1, 0, -2.5], rot: 0, props: { isOn: true } },
+          { uid: 'bulb1', type: 'bulb', pos: [2.5, 0, -2], rot: 0, props: { resistance: 18 } },
+          { uid: 'mot1', type: 'dc_motor', pos: [2.5, 0, 2], rot: Math.PI, props: { resistance: 12, kvRating: 220 } }
+        ],
+        wires: [
+          { from: 'bat1:pos', to: 'sw1:t1', color: '#ef4444' },
+          { from: 'sw1:t2', to: 'bulb1:t1', color: '#eab308' },
+          { from: 'sw1:t2', to: 'mot1:pos', color: '#eab308' },
+          { from: 'bulb1:t2', to: 'bat1:neg', color: '#1e293b' },
+          { from: 'mot1:neg', to: 'bat1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'buzzer_alarm',
+        title: 'Push-Button Piezo Alarm',
+        difficulty: 'Beginner',
+        desc: 'Press the tactile switch to trigger an acoustic piezo buzzer alarm.',
+        components: [
+          { uid: 'bat1', type: 'battery', pos: [-3.2, 0, 1.2], rot: 0, props: { voltage: 9 } },
+          { uid: 'btn1', type: 'push_button', pos: [0, 0, -1.8], rot: 0, props: { isOn: true } },
+          { uid: 'buz1', type: 'buzzer', pos: [3.2, 0, 1.2], rot: 0, props: { resistance: 150 } }
+        ],
+        wires: [
+          { from: 'bat1:pos', to: 'btn1:t1', color: '#ef4444' },
+          { from: 'btn1:t2', to: 'buz1:pos', color: '#eab308' },
+          { from: 'buz1:neg', to: 'bat1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'solar_motor',
+        title: 'Solar-Powered Fan Motor',
+        difficulty: 'Intermediate',
+        desc: 'Clean renewable energy: Photovoltaic solar cell driving a DC motor.',
+        components: [
+          { uid: 'sol1', type: 'solar_panel', pos: [-3.2, 0, 0], rot: 0, props: { voltage: 6, sunIntensity: 100 } },
+          { uid: 'mot1', type: 'dc_motor', pos: [3.2, 0, 0], rot: Math.PI, props: { resistance: 12, kvRating: 220 } }
+        ],
+        wires: [
+          { from: 'sol1:pos', to: 'mot1:pos', color: '#ef4444' },
+          { from: 'mot1:neg', to: 'sol1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'arduino_led',
+        title: 'Arduino UNO 5V LED Blink Lab',
+        difficulty: 'Advanced',
+        desc: 'Microcontroller 5V rail driving a protected cyan status LED.',
+        components: [
+          { uid: 'ard1', type: 'arduino', pos: [-3.2, 0, 0], rot: 0, props: { voltage: 5 } },
+          { uid: 'res1', type: 'resistor', pos: [0.5, 0, -1.8], rot: 0, props: { resistance: 220 } },
+          { uid: 'led1', type: 'rgb_led', pos: [3.5, 0, 0.8], rot: 0, props: { forwardVoltage: 2.2, maxCurrent: 0.06, ledColor: '#00e5ff' } }
+        ],
+        wires: [
+          { from: 'ard1:pos', to: 'res1:t1', color: '#ef4444' },
+          { from: 'res1:t2', to: 'led1:anode', color: '#10b981' },
+          { from: 'led1:cathode', to: 'ard1:neg', color: '#1e293b' }
+        ]
+      },
+      {
+        id: 'street_light',
+        title: 'Automatic LDR Street Light',
+        difficulty: 'Advanced',
+        desc: 'Photoresistor senses darkness/light levels to regulate lamp brightness.',
+        components: [
+          { uid: 'bat1', type: 'battery', pos: [-3.5, 0, 1.5], rot: 0, props: { voltage: 12 } },
+          { uid: 'ldr1', type: 'ldr', pos: [0, 0, -2.0], rot: 0, props: { lightLevel: 85, resistance: 120 } },
+          { uid: 'bulb1', type: 'bulb', pos: [3.5, 0, 1.5], rot: 0, props: { resistance: 18 } }
+        ],
+        wires: [
+          { from: 'bat1:pos', to: 'ldr1:t1', color: '#ef4444' },
+          { from: 'ldr1:t2', to: 'bulb1:t1', color: '#eab308' },
+          { from: 'bulb1:t2', to: 'bat1:neg', color: '#1e293b' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE & UNDO/REDO HISTORY
+    // =========================================================================
+    const state = {
+      components: [], // { uid, type, pos: [x,y,z], rot: rad, props: {...}, runtime: {...} }
+      wires: [],      // { id, from: 'uid:termId', to: 'uid:termId', color: '#ef4444', current: 0, active: false }
+      selectedUid: null,
+      selectedWireId: null,
+      activeWireColor: '#ef4444',
+      wiringFrom: null, // 'uid:termId'
+      isPowered: false,
+      isPaused: false,
+      isWorkspaceLocked: false,
+      simSpeed: 1.0,
+      showElectrons: true,
+      showLabels: true,
+      simMetrics: {
+        voltage: 0,
+        current: 0,
+        power: 0,
+        status: 'STANDBY',
+        shortCircuit: false,
+        explanation: 'Connect components in a closed loop and press POWER ON.'
+      },
+      history: [],
+      historyIndex: -1
+    };
+
+    function saveHistorySnapshot() {
+      const snap = JSON.stringify({
+        components: state.components.map(c => ({
+          uid: c.uid, type: c.type, pos: [...c.pos], rot: c.rot, locked: !!c.locked, props: { ...c.props }
+        })),
+        wires: state.wires.map(w => ({ id: w.id, from: w.from, to: w.to, color: w.color }))
+      });
+      if (state.historyIndex < state.history.length - 1) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+      }
+      state.history.push(snap);
+      if (state.history.length > 30) state.history.shift();
+      state.historyIndex = state.history.length - 1;
+      updateUndoRedoButtons();
+      autoSaveToLocal();
+    }
+
+    function undo() {
+      if (state.historyIndex > 0) {
+        state.historyIndex--;
+        restoreFromSnapshot(state.history[state.historyIndex]);
+      }
+    }
+
+    function redo() {
+      if (state.historyIndex < state.history.length - 1) {
+        state.historyIndex++;
+        restoreFromSnapshot(state.history[state.historyIndex]);
+      }
+    }
+
+    function restoreFromSnapshot(snapStr) {
+      const data = JSON.parse(snapStr);
+      clear3DSceneObjects();
+      state.components = [];
+      state.wires = [];
+      state.selectedUid = null;
+      data.components.forEach(c => {
+        const added = addComponentToScene(c.type, c.pos, c.rot, c.props, c.uid, false);
+        if (added) added.locked = !!c.locked;
+      });
+      data.wires.forEach(w => addWireToScene(w.from, w.to, w.color, w.id, false));
+      updateUndoRedoButtons();
+      runCircuitSolver();
+      refreshInspector();
+    }
+
+    function updateUndoRedoButtons() {
+      document.getElementById('btn-undo').disabled = state.historyIndex <= 0;
+      document.getElementById('btn-redo').disabled = state.historyIndex >= state.history.length - 1;
+    }
+
+    function autoSaveToLocal() {
+      try {
+        const payload = {
+          name: document.getElementById('project-name-input').value,
+          components: state.components.map(c => ({ uid: c.uid, type: c.type, pos: c.pos, rot: c.rot, locked: !!c.locked, props: c.props })),
+          wires: state.wires.map(w => ({ id: w.id, from: w.from, to: w.to, color: w.color }))
+        };
+        localStorage.setItem('electroverse_3d_autosave', JSON.stringify(payload));
+        const statusEl = document.getElementById('save-status');
+        if (statusEl) statusEl.textContent = '● Saved';
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 4. PHYSICS-BASED CIRCUIT SOLVER (NODAL GRAPH & KIRCHHOFF / OHM'S LAW)
+    // =========================================================================
+    function runCircuitSolver() {
+      // Reset runtime telemetry on all components & wires
+      state.components.forEach(c => {
+        c.runtime = { voltage: 0, current: 0, power: 0, active: false, rpm: 0, brightness: 0 };
+      });
+      state.wires.forEach(w => {
+        w.current = 0;
+        w.active = false;
+        w.reverse = false;
+      });
+
+      const diagAlert = document.getElementById('diagnostic-alert');
+
+      if (!state.isPowered) {
+        state.simMetrics = {
+          voltage: 0,
+          current: 0,
+          power: 0,
+          status: 'POWER OFF',
+          shortCircuit: false,
+          explanation: 'Simulation power is OFF. Press the green POWER ON button to energize the circuit.'
+        };
+        diagAlert.classList.add('hidden');
+        updateSimulationHUD();
+        update3DVisualFeedback();
+        return;
+      }
+
+      // Build Union-Find (Disjoint Set) for electrical nodes connected by wires or closed zero-ohm links
+      const parent = {};
+      const find = (x) => {
+        if (!(x in parent)) parent[x] = x;
+        if (parent[x] !== x) parent[x] = find(parent[x]);
+        return parent[x];
+      };
+      const union = (a, b) => {
+        const ra = find(a), rb = find(b);
+        if (ra !== rb) parent[ra] = rb;
+      };
+
+      // Register all component terminals
+      state.components.forEach(c => {
+        const spec = COMPONENT_CATALOG[c.type];
+        spec.terminals.forEach(t => find(`${c.uid}:${t.id}`));
+      });
+
+      // Union terminals connected by wires
+      state.wires.forEach(w => {
+        union(w.from, w.to);
+      });
+
+      // Union internal terminals of closed switches, buttons, relays, breadboards, multimeters
+      state.components.forEach(c => {
+        if (c.type === 'switch' || c.type === 'push_button' || c.type === 'relay') {
+          if (c.props.isOn) {
+            union(`${c.uid}:t1`, `${c.uid}:t2`);
+            c.runtime.active = true;
+          }
+        } else if (c.type === 'breadboard' || c.type === 'multimeter') {
+          union(`${c.uid}:t1`, `${c.uid}:t2`);
+          c.runtime.active = true;
+        }
+      });
+
+      // Identify voltage sources (Battery, Solar Panel, Arduino, Battery Holder)
+      const sources = state.components.filter(c =>
+        ['battery', 'solar_panel', 'arduino', 'battery_holder'].includes(c.type)
+      );
+
+      if (sources.length === 0) {
+        state.simMetrics = {
+          voltage: 0,
+          current: 0,
+          power: 0,
+          status: 'NO POWER SOURCE',
+          shortCircuit: false,
+          explanation: 'No power source detected. Drag a Battery, Solar Cell, or Arduino UNO onto the workbench.'
+        };
+        diagAlert.classList.add('hidden');
+        updateSimulationHUD();
+        update3DVisualFeedback();
+        return;
+      }
+
+      // Evaluate primary active voltage source(s)
+      let totalSourceV = 0;
+      let totalInternalR = 0;
+      const primarySource = sources[0];
+      const vccNode = find(`${primarySource.uid}:pos`);
+      const gndNode = find(`${primarySource.uid}:neg`);
+
+      // Evaluate primary voltage & internal resistance
+      sources.forEach(src => {
+        totalSourceV += Number(src.props.voltage || 9);
+        totalInternalR += Number(src.props.internalResistance || 0.4);
+      });
+
+      // Short Circuit Check (direct wire between VCC and GND with zero load)
+      if (vccNode === gndNode) {
+        state.simMetrics = {
+          voltage: totalSourceV,
+          current: totalSourceV / Math.max(0.1, totalInternalR),
+          power: (totalSourceV * totalSourceV) / Math.max(0.1, totalInternalR),
+          status: 'SHORT CIRCUIT!',
+          shortCircuit: true,
+          explanation: 'Direct short circuit between Battery (+) and Battery (-)! Add a Motor, Bulb, or Resistor to limit current.'
+        };
+        showDiagnosticAlert('SHORT CIRCUIT DETECTED!', 'Battery (+) is connected directly to Battery (-) with zero load resistance. Break the loop or add a Motor/Resistor!');
+        updateSimulationHUD();
+        update3DVisualFeedback();
+        return;
+      }
+
+      diagAlert.classList.add('hidden');
+
+      // Build resistive graph between electrical nodes
+      // Edges: { comp, nodeA, nodeB, resistance, vDrop, unidirectional }
+      const edges = [];
+      state.components.forEach(c => {
+        if (['battery', 'solar_panel', 'arduino', 'battery_holder', 'switch', 'push_button', 'relay', 'breadboard', 'multimeter'].includes(c.type)) {
+          return;
+        }
+        const spec = COMPONENT_CATALOG[c.type];
+        const tA = `${c.uid}:${spec.terminals[0].id}`;
+        const tB = `${c.uid}:${spec.terminals[1].id}`;
+        const nA = find(tA);
+        const nB = find(tB);
+
+        let r = Number(c.props.resistance || 10);
+        let vDrop = 0;
+        let unidirectional = false;
+
+        if (c.type === 'led_red' || c.type === 'rgb_led') {
+          r = 15; // dynamic forward resistance
+          vDrop = Number(c.props.forwardVoltage || 2.0);
+          unidirectional = true;
+        } else if (c.type === 'diode') {
+          r = 2;
+          vDrop = 0.7;
+          unidirectional = true;
+        } else if (c.type === 'ldr') {
+          const light = Number(c.props.lightLevel ?? 80);
+          r = Math.max(20, Math.round(2000 * (1 - light / 105)));
+          c.props.resistance = r;
+        } else if (c.type === 'thermistor') {
+          const temp = Number(c.props.tempC ?? 25);
+          r = Math.max(30, Math.round(1000 * Math.exp(-0.03 * (temp - 20))));
+          c.props.resistance = r;
+        } else if (c.type === 'capacitor') {
+          r = 25; // charging transient impedance
+        }
+
+        edges.push({ comp: c, nA, nB, resistance: r, vDrop, unidirectional });
+      });
+
+      // Find all simple paths from vccNode to gndNode using DFS
+      const adj = {};
+      edges.forEach((edge, idx) => {
+        if (!adj[edge.nA]) adj[edge.nA] = [];
+        if (!adj[edge.nB]) adj[edge.nB] = [];
+        adj[edge.nA].push({ to: edge.nB, edgeIdx: idx, dir: 1 });
+        adj[edge.nB].push({ to: edge.nA, edgeIdx: idx, dir: -1 });
+      });
+
+      const validPaths = [];
+      const dfs = (curr, visitedNodes, pathEdges) => {
+        if (curr === gndNode) {
+          validPaths.push([...pathEdges]);
+          return;
+        }
+        if (!adj[curr]) return;
+        for (const next of adj[curr]) {
+          const edge = edges[next.edgeIdx];
+          // Check diode / LED polarity
+          if (edge.unidirectional && next.dir === -1) {
+            continue; // Reverse-biased diode blocks current
+          }
+          if (!visitedNodes.has(next.to)) {
+            visitedNodes.add(next.to);
+            pathEdges.push({ edge, dir: next.dir });
+            dfs(next.to, visitedNodes, pathEdges);
+            pathEdges.pop();
+            visitedNodes.delete(next.to);
+          }
+        }
+      };
+
+      const visited = new Set([vccNode]);
+      dfs(vccNode, visited, []);
+
+      if (validPaths.length === 0) {
+        // Check if there is a reverse-biased LED/Diode
+        const hasDiode = edges.some(e => e.unidirectional);
+        state.simMetrics = {
+          voltage: totalSourceV,
+          current: 0,
+          power: 0,
+          status: 'OPEN CIRCUIT',
+          shortCircuit: false,
+          explanation: hasDiode
+            ? 'Open circuit or reverse-biased Diode/LED! Ensure Anode (+) connects toward Battery (+) and switches are ON.'
+            : 'Open circuit: No complete conductive path from Battery (+) to Battery (-). Check switches and wire connections.'
+        };
+        updateSimulationHUD();
+        update3DVisualFeedback();
+        return;
+      }
+
+      // Calculate current along each conducting branch path (Series + Parallel support)
+      let totalCurrent = 0;
+      const activeNodes = new Set([vccNode, gndNode]);
+
+      validPaths.forEach(path => {
+        let pathR = totalInternalR;
+        let pathVDrop = 0;
+        path.forEach(step => {
+          pathR += step.edge.resistance;
+          pathVDrop += step.edge.vDrop;
+        });
+
+        const netV = Math.max(0, totalSourceV - pathVDrop);
+        const branchCurrent = netV / Math.max(0.5, pathR);
+
+        if (branchCurrent > 0.0005) {
+          totalCurrent += branchCurrent;
+          path.forEach(step => {
+            const c = step.edge.comp;
+            activeNodes.add(step.edge.nA);
+            activeNodes.add(step.edge.nB);
+
+            c.runtime.current += branchCurrent;
+            const compV = step.edge.vDrop + branchCurrent * step.edge.resistance;
+            c.runtime.voltage = Math.min(totalSourceV, compV);
+            c.runtime.power = c.runtime.voltage * c.runtime.current;
+            c.runtime.active = true;
+
+            // Specific physical behaviors
+            if (['dc_motor', 'servo_motor', 'stepper_motor'].includes(c.type)) {
+              const kv = Number(c.props.kvRating || 200);
+              c.runtime.rpm = Math.round(c.runtime.voltage * kv);
+            } else if (c.type === 'led_red' || c.type === 'rgb_led') {
+              const maxI = Number(c.props.maxCurrent || 0.035);
+              if (c.runtime.current > maxI * 2.2) {
+                c.props.burnedOut = true;
+                c.runtime.brightness = 0;
+                showDiagnosticAlert(
+                  'LED OVERCURRENT BURNOUT!',
+                  `Current reached ${(c.runtime.current * 1000).toFixed(0)}mA (Max ${Math.round(maxI * 1000)}mA). Add a 220Ω Resistor in series and reset the LED!`
+                );
+              } else {
+                c.runtime.brightness = Math.min(1.5, c.runtime.current / 0.02);
+              }
+            } else if (c.type === 'bulb') {
+              c.runtime.brightness = Math.min(1.5, c.runtime.power / 3.5);
+            }
+          });
+        }
+      });
+
+      // Energize power sources
+      sources.forEach(src => {
+        src.runtime.active = totalCurrent > 0;
+        src.runtime.voltage = totalSourceV;
+        src.runtime.current = totalCurrent;
+        src.runtime.power = totalSourceV * totalCurrent;
+      });
+
+      // Energize wires whose endpoints lie on active conducting nodes
+      state.wires.forEach(w => {
+        const n1 = find(w.from);
+        const n2 = find(w.to);
+        if (activeNodes.has(n1) && activeNodes.has(n2) && totalCurrent > 0) {
+          w.active = true;
+          w.current = totalCurrent;
+        }
+      });
+
+      // Generate human-readable explanation
+      const activeMotors = state.components.filter(c => ['dc_motor', 'servo_motor', 'stepper_motor'].includes(c.type) && c.runtime.active);
+      const activeLEDs = state.components.filter(c => ['led_red', 'rgb_led', 'bulb'].includes(c.type) && c.runtime.active);
+
+      let explanation = `Closed circuit active! ${totalSourceV.toFixed(1)}V drives ${(totalCurrent * 1000).toFixed(0)}mA (${totalCurrent.toFixed(2)}A) through the loop.`;
+      if (activeMotors.length > 0) {
+        explanation = `Motor spinning at ${activeMotors[0].runtime.rpm} RPM! Current flows from Battery (+) through closed contacts into the armature coils, generating Lorentz torque.`;
+      } else if (activeLEDs.length > 0) {
+        explanation = `Lamp/LED illuminated! Controlled forward current (${(totalCurrent * 1000).toFixed(1)}mA) excites electroluminescent photons.`;
+      }
+
+      state.simMetrics = {
+        voltage: totalSourceV,
+        current: totalCurrent,
+        power: totalSourceV * totalCurrent,
+        status: 'CLOSED LOOP ACTIVE',
+        shortCircuit: false,
+        explanation
+      };
+
+      updateSimulationHUD();
+      update3DVisualFeedback();
+    }
+
+    function showDiagnosticAlert(title, message) {
+      const el = document.getElementById('diagnostic-alert');
+      document.getElementById('diag-title').textContent = title;
+      document.getElementById('diag-message').textContent = message;
+      el.classList.remove('hidden');
+    }
+
+    function updateSimulationHUD() {
+      const { voltage, current, power, status, shortCircuit, explanation } = state.simMetrics;
+      document.getElementById('hud-voltage').textContent = `${voltage.toFixed(2)} V`;
+      document.getElementById('hud-current').textContent = current < 1 && current > 0
+        ? `${(current * 1000).toFixed(0)} mA`
+        : `${current.toFixed(2)} A`;
+      document.getElementById('hud-power').textContent = `${power.toFixed(2)} W`;
+
+      const statusText = document.getElementById('status-text');
+      const statusDot = document.getElementById('status-dot');
+      statusText.textContent = status;
+
+      if (shortCircuit) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+        statusText.className = 'text-xs font-mono font-bold text-rose-400';
+      } else if (status === 'CLOSED LOOP ACTIVE') {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400';
+        statusText.className = 'text-xs font-mono font-bold text-emerald-300';
+      } else if (state.isPowered) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        statusText.className = 'text-xs font-mono font-bold text-amber-300';
+      } else {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        statusText.className = 'text-xs font-mono font-semibold text-slate-400';
+      }
+
+      document.getElementById('stat-parts').textContent = state.components.length;
+      document.getElementById('stat-wires').textContent = state.wires.length;
+      document.getElementById('stat-loop').textContent = status;
+      document.getElementById('circuit-explanation-box').textContent = explanation;
+    }
+
+    // =========================================================================
+    // 5. THREE.JS 3D SCENE, REALISTIC COMPONENT BUILDERS & WIRE RENDERING
+    // =========================================================================
+    let scene, camera, renderer, controls, raycaster, mouse;
+    let workbenchMesh, gridHelper;
+    const componentMeshes = new Map(); // uid -> THREE.Group
+    const terminalMeshes = [];         // clickable pin spheres
+    const wireMeshes = new Map();      // wireId -> { tubeMesh, particles: [], curve }
+    let previewWireLine = null;
+    let draggedComponent = null;
+    let dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    let dragOffset = new THREE.Vector3();
+
+    function initThreeJS() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050811);
+      scene.fog = new THREE.FogExp2(0x050811, 0.022);
+
+      camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 9.5, 11.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.maxPolarAngle = Math.PI / 2 - 0.05;
+      controls.minDistance = 3;
+      controls.maxDistance = 26;
+
+      // Studio Lighting
+      const ambient = new THREE.AmbientLight(0x94a3b8, 0.85);
+      scene.add(ambient);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(8, 16, 10);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 40;
+      const d = 12;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.PointLight(0x00e5ff, 0.7, 25);
+      rimLight.position.set(-8, 6, -8);
+      scene.add(rimLight);
+
+      // Futuristic ESD Electronics Workbench Surface
+      const benchGeo = new THREE.BoxGeometry(20, 0.4, 14);
+      const benchMat = new THREE.MeshStandardMaterial({
+        color: 0x0b1324,
+        roughness: 0.45,
+        metalness: 0.35
+      });
+      workbenchMesh = new THREE.Mesh(benchGeo, benchMat);
+      workbenchMesh.position.y = -0.2;
+      workbenchMesh.receiveShadow = true;
+      scene.add(workbenchMesh);
+
+      // Glowing Cyan Border Trim around Workbench
+      const edgesGeo = new THREE.EdgesGeometry(benchGeo);
+      const edgesMat = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.45 });
+      const benchEdges = new THREE.LineSegments(edgesGeo, edgesMat);
+      workbenchMesh.add(benchEdges);
+
+      // Precision Measurement Grid
+      gridHelper = new THREE.GridHelper(18, 36, 0x0ea5e9, 0x1e293b);
+      gridHelper.position.y = 0.005;
+      scene.add(gridHelper);
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      // Pointer Events for Dragging, Clicking & Wiring
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', onPointerDown);
+      dom.addEventListener('pointermove', onPointerMove);
+      dom.addEventListener('pointerup', onPointerUp);
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas-container');
+      if (!container) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    // Build Detailed Procedural 3D Models for Each Electronic Component
+    function createComponent3DModel(comp) {
+      const group = new THREE.Group();
+      group.userData = { uid: comp.uid };
+      const spec = COMPONENT_CATALOG[comp.type];
+
+      const darkPlastic = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.2 });
+      const brushedMetal = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.85 });
+      const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.8 });
+      const pcbGreen = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.4, metalness: 0.2 });
+      const pcbBlue = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.35, metalness: 0.3 });
+
+      switch (comp.type) {
+        case 'battery': {
+          // Realistic 9V Snap-Terminal Battery Pack
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(1.4, 0.9, 0.95),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.35 })
+          );
+          body.position.y = 0.45;
+          body.castShadow = true;
+          group.add(body);
+
+          // Copper-Gold 9V Top Band
+          const goldBand = new THREE.Mesh(
+            new THREE.BoxGeometry(1.42, 0.34, 0.97),
+            new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.72 })
+          );
+          goldBand.position.y = 0.72;
+          group.add(goldBand);
+
+          // Positive circular snap terminal (+)
+          const postPos = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 16), brushedMetal);
+          postPos.position.set(-0.45, 0.96, 0);
+          group.add(postPos);
+
+          // Negative hexagonal snap terminal (-)
+          const postNeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 6), brushedMetal);
+          postNeg.position.set(0.45, 0.96, 0);
+          group.add(postNeg);
+          break;
+        }
+
+        case 'battery_holder': {
+          const tray = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.35, 1.3), darkPlastic);
+          tray.position.y = 0.175;
+          tray.castShadow = true;
+          group.add(tray);
+          for (let i = -1.5; i <= 1.5; i += 1) {
+            const cell = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.16, 0.16, 1.15, 16),
+              new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x0284c7 : 0x0f172a, metalness: 0.5, roughness: 0.3 })
+            );
+            cell.rotation.x = Math.PI / 2;
+            cell.position.set(i * 0.38, 0.32, 0);
+            group.add(cell);
+          }
+          break;
+        }
+
+        case 'dc_motor': {
+          // Realistic 3-6V Cylindrical DC Hobby Motor with Flat Rear Cap
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.5, 28), brushedMetal);
+          can.rotation.z = Math.PI / 2;
+          can.position.y = 0.68;
+          can.castShadow = true;
+          group.add(can);
+
+          // Black molded plastic end cap with rear brass tabs
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.61, 0.26, 24), darkPlastic);
+          cap.rotation.z = Math.PI / 2;
+          cap.position.set(-0.82, 0.68, 0);
+          group.add(cap);
+
+          // Brass solder tabs
+          const tabMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
+          const tabPos = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.16), tabMat);
+          tabPos.position.set(-0.95, 0.55, -0.25);
+          group.add(tabPos);
+          const tabNeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.16), tabMat);
+          tabNeg.position.set(-0.95, 0.55, 0.25);
+          group.add(tabNeg);
+
+          // Mount cradle
+          const cradle = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.05), darkPlastic);
+          cradle.position.y = 0.11;
+          group.add(cradle);
+
+          // Rotating Rotor Shaft + High-Visibility Propeller/Fan Blade
+          const rotorGroup = new THREE.Group();
+          rotorGroup.position.set(0.85, 0.68, 0);
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.62, 16), brushedMetal);
+          shaft.rotation.z = Math.PI / 2;
+          shaft.position.x = 0.2;
+          rotorGroup.add(shaft);
+
+          const hub = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.22, 0.2, 16),
+            new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x004466, roughness: 0.3 })
+          );
+          hub.rotation.z = Math.PI / 2;
+          hub.position.x = 0.45;
+          rotorGroup.add(hub);
+
+          // 3 Aerodynamic Fan Blades so rotation is super clear!
+          const bladeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.3 });
+          for (let b = 0; b < 3; b++) {
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.85, 0.2), bladeMat);
+            blade.position.set(0.48, 0, 0);
+            blade.rotation.x = (b * Math.PI * 2) / 3;
+            blade.rotation.y = 0.25;
+            rotorGroup.add(blade);
+          }
+
+          group.add(rotorGroup);
+          group.userData.rotor = rotorGroup;
+          break;
+        }
+
+        case 'switch': {
+          // Realistic SPST ON/OFF Rocker Switch
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 0.98), darkPlastic);
+          base.position.y = 0.14;
+          base.castShadow = true;
+          group.add(base);
+
+          const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.22, 0.78), new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.4 }));
+          bezel.position.y = 0.32;
+          group.add(bezel);
+
+          const rockerPivot = new THREE.Group();
+          rockerPivot.position.set(0, 0.42, 0);
+          const rocker = new THREE.Mesh(
+            new THREE.BoxGeometry(0.88, 0.26, 0.56),
+            new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3, metalness: 0.2 })
+          );
+          rocker.position.y = 0.08;
+          rockerPivot.add(rocker);
+          rockerPivot.rotation.z = comp.props.isOn ? -0.22 : 0.22;
+          group.add(rockerPivot);
+          group.userData.lever = rockerPivot;
+          break;
+        }
+
+        case 'push_button': {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.28, 0.9), darkPlastic);
+          base.position.y = 0.14;
+          base.castShadow = true;
+          group.add(base);
+
+          const housing = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.32, 0.55), brushedMetal);
+          housing.position.y = 0.38;
+          group.add(housing);
+
+          const leverPivot = new THREE.Group();
+          leverPivot.position.set(0, 0.52, 0);
+          const lever = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.07, 0.09, 0.65, 16),
+            new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.5, roughness: 0.2 })
+          );
+          lever.position.y = 0.28;
+          leverPivot.add(lever);
+          leverPivot.rotation.z = comp.props.isOn ? -0.42 : 0.42;
+          group.add(leverPivot);
+          group.userData.lever = leverPivot;
+          break;
+        }
+
+        case 'led_red':
+        case 'rgb_led': {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.15, 20), darkPlastic);
+          base.position.y = 0.075;
+          group.add(base);
+
+          const domeColor = new THREE.Color(comp.props.ledColor || '#ff2a5f');
+          const domeMat = new THREE.MeshStandardMaterial({
+            color: domeColor,
+            emissive: domeColor,
+            emissiveIntensity: 0.15,
+            transparent: true,
+            opacity: 0.88,
+            roughness: 0.15
+          });
+          const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.55, 24), domeMat);
+          dome.position.y = 0.42;
+          group.add(dome);
+
+          const topSphere = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 16), domeMat);
+          topSphere.position.y = 0.69;
+          group.add(topSphere);
+
+          const pointLight = new THREE.PointLight(domeColor, 0, 5);
+          pointLight.position.set(0, 1.0, 0);
+          group.add(pointLight);
+
+          group.userData.ledMat = domeMat;
+          group.userData.ledLight = pointLight;
+          break;
+        }
+
+        case 'resistor': {
+          // Axial ceramic body + colored resistance bands
+          const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.22, 0.9, 20),
+            new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.45 })
+          );
+          body.rotation.z = Math.PI / 2;
+          body.position.y = 0.3;
+          body.castShadow = true;
+          group.add(body);
+
+          const bandColors = [0xef4444, 0xef4444, 0x92400e, 0xf59e0b];
+          bandColors.forEach((col, i) => {
+            const band = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.226, 0.226, 0.08, 20),
+              new THREE.MeshStandardMaterial({ color: col })
+            );
+            band.rotation.z = Math.PI / 2;
+            band.position.set(-0.26 + i * 0.17, 0.3, 0);
+            group.add(band);
+          });
+
+          const wireRod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 12), brushedMetal);
+          wireRod.rotation.z = Math.PI / 2;
+          wireRod.position.y = 0.3;
+          group.add(wireRod);
+          break;
+        }
+
+        case 'bulb': {
+          const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.38, 20), brushedMetal);
+          socket.position.y = 0.19;
+          group.add(socket);
+
+          const glassMat = new THREE.MeshStandardMaterial({
+            color: 0xfef08a,
+            emissive: 0xffaa00,
+            emissiveIntensity: 0.1,
+            transparent: true,
+            opacity: 0.72,
+            roughness: 0.1
+          });
+          const globe = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 20), glassMat);
+          globe.position.y = 0.78;
+          group.add(globe);
+
+          const bulbLight = new THREE.PointLight(0xffcc33, 0, 7);
+          bulbLight.position.set(0, 1.1, 0);
+          group.add(bulbLight);
+
+          group.userData.ledMat = glassMat;
+          group.userData.ledLight = bulbLight;
+          break;
+        }
+
+        case 'buzzer': {
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.48, 24), darkPlastic);
+          drum.position.y = 0.24;
+          drum.castShadow = true;
+          group.add(drum);
+
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.22, 0.04, 12, 24),
+            new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x004455 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.49;
+          group.add(ring);
+          group.userData.buzzerRing = ring;
+          break;
+        }
+
+        case 'solar_panel': {
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 1.5), brushedMetal);
+          frame.position.y = 0.22;
+          frame.rotation.x = 0.2;
+          frame.castShadow = true;
+          group.add(frame);
+
+          const cellSurface = new THREE.Mesh(
+            new THREE.BoxGeometry(1.75, 0.05, 1.35),
+            new THREE.MeshStandardMaterial({ color: 0x0c4a6e, metalness: 0.85, roughness: 0.15 })
+          );
+          cellSurface.position.set(0, 0.31, -0.02);
+          cellSurface.rotation.x = 0.2;
+          group.add(cellSurface);
+          break;
+        }
+
+        case 'arduino': {
+          const pcb = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.6), pcbBlue);
+          pcb.position.y = 0.12;
+          pcb.castShadow = true;
+          group.add(pcb);
+
+          const usbPort = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.45), brushedMetal);
+          usbPort.position.set(-0.95, 0.32, -0.35);
+          group.add(usbPort);
+
+          const atmegaChip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.32), darkPlastic);
+          atmegaChip.position.set(0.25, 0.22, 0.25);
+          group.add(atmegaChip);
+          break;
+        }
+
+        case 'breadboard': {
+          const board = new THREE.Mesh(
+            new THREE.BoxGeometry(3.0, 0.2, 1.6),
+            new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
+          );
+          board.position.y = 0.1;
+          board.castShadow = true;
+          group.add(board);
+
+          const redStripe = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.02, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          redStripe.position.set(0, 0.21, -0.68);
+          group.add(redStripe);
+
+          const blueStripe = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.02, 0.06), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+          blueStripe.position.set(0, 0.21, 0.68);
+          group.add(blueStripe);
+          break;
+        }
+
+        case 'servo_motor':
+        case 'stepper_motor': {
+          const isStepper = comp.type === 'stepper_motor';
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(isStepper ? 1.4 : 1.3, isStepper ? 1.1 : 0.85, isStepper ? 1.4 : 0.7),
+            isStepper ? brushedMetal : pcbBlue
+          );
+          body.position.y = isStepper ? 0.55 : 0.425;
+          body.castShadow = true;
+          group.add(body);
+
+          const rotorGroup = new THREE.Group();
+          rotorGroup.position.set(isStepper ? 0 : 0.35, isStepper ? 1.18 : 0.92, 0);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 0.22), new THREE.MeshStandardMaterial({ color: 0x00ff88 }));
+          rotorGroup.add(arm);
+          group.add(rotorGroup);
+          group.userData.rotor = rotorGroup;
+          break;
+        }
+
+        case 'multimeter': {
+          const meterBody = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 0.35, 1.7),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+          );
+          meterBody.position.y = 0.175;
+          meterBody.castShadow = true;
+          group.add(meterBody);
+
+          const screen = new THREE.Mesh(
+            new THREE.BoxGeometry(0.85, 0.05, 0.55),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0284c7, emissiveIntensity: 0.35 })
+          );
+          screen.position.set(0, 0.36, -0.38);
+          group.add(screen);
+          break;
+        }
+
+        default: {
+          // Capacitor, Diode, Potentiometer, LDR, Thermistor, Transistor, Relay
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 0.75), pcbGreen);
+          base.position.y = 0.11;
+          base.castShadow = true;
+          group.add(base);
+
+          const core = new THREE.Mesh(
+            comp.type === 'capacitor' || comp.type === 'potentiometer'
+              ? new THREE.CylinderGeometry(0.32, 0.32, 0.65, 20)
+              : new THREE.BoxGeometry(0.65, 0.45, 0.48),
+            comp.type === 'diode' ? darkPlastic : copperMat
+          );
+          core.position.y = 0.48;
+          group.add(core);
+          break;
+        }
+      }
+
+      // Selection Highlight Ring on the Floor
+      const ringGeo = new THREE.RingGeometry(0.95, 1.12, 32);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x00e5ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.0
+      });
+      const selRing = new THREE.Mesh(ringGeo, ringMat);
+      selRing.rotation.x = -Math.PI / 2;
+      selRing.position.y = 0.02;
+      group.add(selRing);
+      group.userData.selectionRing = selRing;
+
+      // Build Interactive Terminal Pins
+      spec.terminals.forEach(term => {
+        const pinGroup = new THREE.Group();
+        pinGroup.position.set(...term.offset);
+
+        const pinSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 16, 16),
+          new THREE.MeshStandardMaterial({
+            color: term.color,
+            emissive: term.color,
+            emissiveIntensity: 0.45,
+            roughness: 0.2
+          })
+        );
+        pinSphere.userData = {
+          isTerminal: true,
+          uid: comp.uid,
+          termId: term.id,
+          termKey: `${comp.uid}:${term.id}`,
+          label: `${spec.name} (${term.label})`
+        };
+        pinGroup.add(pinSphere);
+        terminalMeshes.push(pinSphere);
+        group.add(pinGroup);
+      });
+
+      group.position.set(...comp.pos);
+      group.rotation.y = comp.rot || 0;
+      scene.add(group);
+      componentMeshes.set(comp.uid, group);
+      return group;
+    }
+
+    function addComponentToScene(type, pos = null, rot = 0, customProps = null, forcedUid = null, recordHistory = true) {
+      const spec = COMPONENT_CATALOG[type];
+      if (!spec) return null;
+
+      const uid = forcedUid || `${type}_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`;
+      // Auto-stagger placement if pos not explicitly given
+      const spawnPos = pos || [
+        ((state.components.length % 5) - 2) * 2.2,
+        0,
+        (Math.floor(state.components.length / 5) - 1) * 2.2
+      ];
+
+      const comp = {
+        uid,
+        type,
+        pos: [...spawnPos],
+        rot,
+        locked: false,
+        props: { ...spec.defaultProps, ...(customProps || {}) },
+        runtime: { voltage: 0, current: 0, power: 0, active: false, rpm: 0, brightness: 0 }
+      };
+
+      state.components.push(comp);
+      createComponent3DModel(comp);
+      selectComponent(uid);
+
+      if (recordHistory) saveHistorySnapshot();
+      runCircuitSolver();
+      return comp;
+    }
+
+    function removeComponent(uid) {
+      const idx = state.components.findIndex(c => c.uid === uid);
+      if (idx === -1) return;
+
+      // Remove attached wires
+      const attachedWires = state.wires.filter(w => w.from.startsWith(`${uid}:`) || w.to.startsWith(`${uid}:`));
+      attachedWires.forEach(w => removeWire(w.id, false));
+
+      // Remove 3D mesh & terminal references
+      const group = componentMeshes.get(uid);
+      if (group) {
+        scene.remove(group);
+        componentMeshes.delete(uid);
+      }
+      for (let i = terminalMeshes.length - 1; i >= 0; i--) {
+        if (terminalMeshes[i].userData.uid === uid) {
+          terminalMeshes.splice(i, 1);
+        }
+      }
+
+      state.components.splice(idx, 1);
+      if (state.selectedUid === uid) state.selectedUid = null;
+
+      saveHistorySnapshot();
+      runCircuitSolver();
+      refreshInspector();
+    }
+
+    // =========================================================================
+    // 6. INTERACTIVE 3D WIRE RENDERING & ELECTRON FLOW PARTICLES
+    // =========================================================================
+    function getTerminalWorldPosition(termKey) {
+      const [uid, termId] = termKey.split(':');
+      const group = componentMeshes.get(uid);
+      const comp = state.components.find(c => c.uid === uid);
+      if (!group || !comp) return new THREE.Vector3();
+
+      const spec = COMPONENT_CATALOG[comp.type];
+      const term = spec.terminals.find(t => t.id === termId);
+      if (!term) return group.position.clone();
+
+      const localVec = new THREE.Vector3(...term.offset);
+      group.updateMatrixWorld();
+      return localVec.applyMatrix4(group.matrixWorld);
+    }
+
+    function buildWireCurve(p1, p2) {
+      const dist = p1.distanceTo(p2);
+      const arcHeight = Math.max(0.45, Math.min(1.6, dist * 0.24));
+      const mid1 = new THREE.Vector3().lerpVectors(p1, p2, 0.28);
+      mid1.y += arcHeight;
+      const mid2 = new THREE.Vector3().lerpVectors(p1, p2, 0.72);
+      mid2.y += arcHeight;
+      return new THREE.CatmullRomCurve3([p1, mid1, mid2, p2]);
+    }
+
+    function addWireToScene(fromKey, toKey, color = null, forcedId = null, recordHistory = true) {
+      if (fromKey === toKey) return null;
+      // Prevent duplicate wire between same pins
+      const exists = state.wires.some(
+        w => (w.from === fromKey && w.to === toKey) || (w.from === toKey && w.to === fromKey)
+      );
+      if (exists) return null;
+
+      const wireId = forcedId || `wire_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`;
+      const wireColor = color || state.activeWireColor;
+      const wireObj = {
+        id: wireId,
+        from: fromKey,
+        to: toKey,
+        color: wireColor,
+        current: 0,
+        active: false
+      };
+
+      state.wires.push(wireObj);
+      createOrUpdateWireMesh(wireObj);
+
+      if (recordHistory) saveHistorySnapshot();
+      runCircuitSolver();
+      return wireObj;
+    }
+
+    function createOrUpdateWireMesh(wireObj) {
+      // Remove old mesh if updating
+      if (wireMeshes.has(wireObj.id)) {
+        const old = wireMeshes.get(wireObj.id);
+        scene.remove(old.tubeMesh);
+        old.particles.forEach(p => scene.remove(p));
+        wireMeshes.delete(wireObj.id);
+      }
+
+      const p1 = getTerminalWorldPosition(wireObj.from);
+      const p2 = getTerminalWorldPosition(wireObj.to);
+      const curve = buildWireCurve(p1, p2);
+
+      const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.048, 8, false);
+      const tubeMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(wireObj.color),
+        roughness: 0.35,
+        metalness: 0.25,
+        emissive: new THREE.Color(wireObj.color),
+        emissiveIntensity: wireObj.active ? 0.45 : 0.08
+      });
+      const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      tubeMesh.castShadow = true;
+      tubeMesh.userData = { isWire: true, wireId: wireObj.id };
+      scene.add(tubeMesh);
+
+      // Animated Electron Spheres along the wire
+      const particles = [];
+      const particleCount = 5;
+      const pGeo = new THREE.SphereGeometry(0.072, 10, 10);
+      const pMat = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
+      for (let i = 0; i < particleCount; i++) {
+        const pMesh = new THREE.Mesh(pGeo, pMat);
+        pMesh.visible = false;
+        pMesh.userData = { offset: i / particleCount };
+        scene.add(pMesh);
+        particles.push(pMesh);
+      }
+
+      wireMeshes.set(wireObj.id, { tubeMesh, particles, curve });
+    }
+
+    function removeWire(wireId, recordHistory = true) {
+      const idx = state.wires.findIndex(w => w.id === wireId);
+      if (idx === -1) return;
+      state.wires.splice(idx, 1);
+
+      if (wireMeshes.has(wireId)) {
+        const entry = wireMeshes.get(wireId);
+        scene.remove(entry.tubeMesh);
+        entry.particles.forEach(p => scene.remove(p));
+        wireMeshes.delete(wireId);
+      }
+
+      if (recordHistory) saveHistorySnapshot();
+      runCircuitSolver();
+    }
+
+    function updateAllWiresGeometry() {
+      state.wires.forEach(w => createOrUpdateWireMesh(w));
+    }
+
+    function clear3DSceneObjects() {
+      componentMeshes.forEach(group => scene.remove(group));
+      componentMeshes.clear();
+      terminalMeshes.length = 0;
+      wireMeshes.forEach(entry => {
+        scene.remove(entry.tubeMesh);
+        entry.particles.forEach(p => scene.remove(p));
+      });
+      wireMeshes.clear();
+    }
+
+    function update3DVisualFeedback() {
+      // Update component glow / LED brightness / switch angles
+      state.components.forEach(c => {
+        const group = componentMeshes.get(c.uid);
+        if (!group) return;
+
+        if (group.userData.selectionRing) {
+          group.userData.selectionRing.material.opacity = state.selectedUid === c.uid ? 0.85 : 0.0;
+        }
+
+        if (group.userData.lever) {
+          group.userData.lever.rotation.z = c.props.isOn ? -0.42 : 0.42;
+        }
+
+        if (group.userData.ledMat && group.userData.ledLight) {
+          if (c.props.burnedOut) {
+            group.userData.ledMat.color.setHex(0x1e293b);
+            group.userData.ledMat.emissiveIntensity = 0;
+            group.userData.ledLight.intensity = 0;
+          } else if (c.runtime.active && c.runtime.brightness > 0) {
+            const col = new THREE.Color(c.props.ledColor || '#ffdd44');
+            group.userData.ledMat.color.copy(col);
+            group.userData.ledMat.emissive.copy(col);
+            group.userData.ledMat.emissiveIntensity = 0.8 + c.runtime.brightness * 1.4;
+            group.userData.ledLight.intensity = 1.2 + c.runtime.brightness * 1.8;
+          } else {
+            group.userData.ledMat.emissiveIntensity = 0.12;
+            group.userData.ledLight.intensity = 0;
+          }
+        }
+      });
+
+      // Update wire glow
+      state.wires.forEach(w => {
+        const entry = wireMeshes.get(w.id);
+        if (!entry) return;
+        const isShort = state.simMetrics.shortCircuit && w.active;
+        entry.tubeMesh.material.emissive.set(isShort ? 0xff2a5f : new THREE.Color(w.color));
+        entry.tubeMesh.material.emissiveIntensity = w.active ? (isShort ? 1.2 : 0.5) : 0.06;
+      });
+    }
+
+    // =========================================================================
+    // 7. 3D RAYCASTING: COMPONENT SELECTION, DRAGGING & WIRE DRAWING
+    // =========================================================================
+    function updateMouseCoords(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function onPointerDown(event) {
+      if (event.button !== 0) return;
+      updateMouseCoords(event);
+      raycaster.setFromCamera(mouse, camera);
+
+      // 1. Check Terminal Pins First (Highest Priority for Terminal-to-Terminal Wiring)
+      const termHits = raycaster.intersectObjects(terminalMeshes, false);
+      if (termHits.length > 0) {
+        const hitPin = termHits[0].object;
+        handleTerminalClick(hitPin.userData.termKey, hitPin.userData.label);
+        return;
+      }
+
+      // If currently connecting a wire, only allow clicking another terminal pin (ignore component body drags)
+      if (state.wiringFrom) {
+        cancelWiringMode();
+        return;
+      }
+
+      // 2. Check Components
+      const compObjects = Array.from(componentMeshes.values());
+      const compHits = raycaster.intersectObjects(compObjects, true);
+      if (compHits.length > 0) {
+        // Walk up to root component group
+        let obj = compHits[0].object;
+        while (obj && !obj.userData?.uid) obj = obj.parent;
+        if (obj && obj.userData.uid) {
+          const uid = obj.userData.uid;
+          selectComponent(uid);
+
+          // Start dragging component on workbench unless locked
+          const targetComp = state.components.find(c => c.uid === uid);
+          if (targetComp && !state.isWorkspaceLocked && !targetComp.locked) {
+            draggedComponent = targetComp;
+            controls.enabled = false;
+            const intersectPoint = new THREE.Vector3();
+            raycaster.ray.intersectPlane(dragPlane, intersectPoint);
+            dragOffset.subVectors(obj.position, intersectPoint);
+          }
+          return;
+        }
+      }
+
+      // 3. Check Wires (click wire to delete or inspect)
+      const wireObjects = Array.from(wireMeshes.values()).map(v => v.tubeMesh);
+      const wireHits = raycaster.intersectObjects(wireObjects, false);
+      if (wireHits.length > 0) {
+        const wireId = wireHits[0].object.userData.wireId;
+        if (event.shiftKey || event.altKey) {
+          removeWire(wireId);
+        } else {
+          state.selectedWireId = wireId;
+          selectComponent(null);
+          renderSelectedWireInspector(wireId);
+        }
+        return;
+      }
+
+      // Clicked empty workbench
+      selectComponent(null);
+    }
+
+    function onPointerMove(event) {
+      updateMouseCoords(event);
+      raycaster.setFromCamera(mouse, camera);
+
+      // Dragging a component
+      if (draggedComponent) {
+        const intersectPoint = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(dragPlane, intersectPoint)) {
+          const newX = Math.max(-8.5, Math.min(8.5, intersectPoint.x + dragOffset.x));
+          const newZ = Math.max(-5.5, Math.min(5.5, intersectPoint.z + dragOffset.z));
+          draggedComponent.pos = [Number(newX.toFixed(2)), 0, Number(newZ.toFixed(2))];
+          const group = componentMeshes.get(draggedComponent.uid);
+          if (group) group.position.set(...draggedComponent.pos);
+          updateAllWiresGeometry();
+        }
+        return;
+      }
+
+      // Live elastic preview wire while connecting terminals
+      if (state.wiringFrom) {
+        const startPos = getTerminalWorldPosition(state.wiringFrom);
+        const endPos = new THREE.Vector3();
+        raycaster.ray.intersectPlane(dragPlane, endPos);
+        endPos.y = 0.4;
+
+        // Snap to hovered terminal if close
+        const termHits = raycaster.intersectObjects(terminalMeshes, false);
+        if (termHits.length > 0) {
+          endPos.copy(getTerminalWorldPosition(termHits[0].object.userData.termKey));
+        }
+
+        const curve = buildWireCurve(startPos, endPos);
+        const points = curve.getPoints(24);
+        if (!previewWireLine) {
+          const geo = new THREE.BufferGeometry().setFromPoints(points);
+          const mat = new THREE.LineBasicMaterial({ color: 0x00ff88, linewidth: 2 });
+          previewWireLine = new THREE.Line(geo, mat);
+          scene.add(previewWireLine);
+        } else {
+          previewWireLine.geometry.setFromPoints(points);
+        }
+      }
+    }
+
+    function onPointerUp() {
+      if (draggedComponent) {
+        draggedComponent = null;
+        controls.enabled = true;
+        controls.enableRotate = !state.isWorkspaceLocked;
+        controls.enablePan = !state.isWorkspaceLocked;
+        saveHistorySnapshot();
+      }
+    }
+
+    function handleTerminalClick(termKey, label) {
+      if (!state.wiringFrom) {
+        state.wiringFrom = termKey;
+        const banner = document.getElementById('wiring-banner');
+        document.getElementById('wiring-banner-text').textContent = `Wiring from ${label} → Click target pin...`;
+        banner.classList.remove('hidden');
+      } else {
+        if (state.wiringFrom !== termKey) {
+          addWireToScene(state.wiringFrom, termKey);
+        }
+        cancelWiringMode();
+      }
+    }
+
+    function cancelWiringMode() {
+      state.wiringFrom = null;
+      document.getElementById('wiring-banner').classList.add('hidden');
+      if (previewWireLine) {
+        scene.remove(previewWireLine);
+        previewWireLine = null;
+      }
+    }
+
+    // =========================================================================
+    // 8. ANIMATION LOOP (MOTOR ROTATION, ELECTRON PARTICLES, 3D PIN LABELS)
+    // =========================================================================
+    let lastFrameTime = performance.now();
+
+    function animate(now = performance.now()) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000) * (state.isPaused ? 0 : state.simSpeed);
+      lastFrameTime = now;
+
+      controls.update();
+
+      // Rotate active 3D Motor rotors proportionally to calculated RPM
+      state.components.forEach(c => {
+        const group = componentMeshes.get(c.uid);
+        if (!group) return;
+
+        if (group.userData.rotor && c.runtime.active && c.runtime.rpm > 0) {
+          const radPerSec = Math.min(35, (c.runtime.rpm / 60) * 0.45);
+          group.userData.rotor.rotation.x += radPerSec * dt;
+        }
+
+        if (group.userData.buzzerRing) {
+          if (c.runtime.active && c.runtime.current > 0.005) {
+            const pulse = 1 + Math.sin(now * 0.03) * 0.18;
+            group.userData.buzzerRing.scale.set(pulse, pulse, 1);
+          } else {
+            group.userData.buzzerRing.scale.set(1, 1, 1);
+          }
+        }
+      });
+
+      // Animate glowing electron flow particles along energized wires
+      wireMeshes.forEach((entry, wireId) => {
+        const wireObj = state.wires.find(w => w.id === wireId);
+        const showParticles = wireObj && wireObj.active && state.showElectrons && state.isPowered;
+        const speedFactor = wireObj ? Math.min(2.2, Math.max(0.35, wireObj.current * 1.4)) : 0.5;
+
+        entry.particles.forEach(pMesh => {
+          pMesh.visible = !!showParticles;
+          if (showParticles) {
+            pMesh.userData.offset = (pMesh.userData.offset + dt * 0.55 * speedFactor) % 1;
+            const pt = entry.curve.getPointAt(pMesh.userData.offset);
+            pMesh.position.copy(pt);
+          }
+        });
+      });
+
+      renderer.render(scene, camera);
+      updateFloatingPinLabels();
+    }
+
+    // =========================================================================
+    // 9. FLOATING 3D PIN LABELS, COMPONENT LIBRARY & INSPECTOR UI
+    // =========================================================================
+    function updateFloatingPinLabels() {
+      const layer = document.getElementById('labels-layer');
+      if (!layer) return;
+      if (!state.showLabels) {
+        layer.innerHTML = '';
+        return;
+      }
+
+      const container = document.getElementById('canvas-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      let html = '';
+
+      state.components.forEach(c => {
+        const spec = COMPONENT_CATALOG[c.type];
+        spec.terminals.forEach(t => {
+          const termKey = `${c.uid}:${t.id}`;
+          const worldPos = getTerminalWorldPosition(termKey);
+          worldPos.y += 0.22;
+          const projected = worldPos.project(camera);
+          if (projected.z < 1) {
+            const x = (projected.x * 0.5 + 0.5) * w;
+            const y = (-projected.y * 0.5 + 0.5) * h;
+            if (x >= 0 && x <= w && y >= 0 && y <= h) {
+              const isStart = state.wiringFrom === termKey;
+              html += `<div style="transform:translate(-50%,-50%);left:${x.toFixed(1)}px;top:${y.toFixed(1)}px" class="absolute px-1.5 py-0.5 rounded text-[9px] font-mono ${isStart ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-950/80 text-slate-300 border border-slate-700/70'} whitespace-nowrap">${t.label}</div>`;
+            }
+          }
+        });
+      });
+
+      layer.innerHTML = html;
+    }
+
+    function renderComponentLibrary(filterText = '', category = 'all') {
+      const list = document.getElementById('library-list');
+      if (!list) return;
+
+      const items = Object.values(COMPONENT_CATALOG).filter(item => {
+        const matchesCat = category === 'all' || item.category === category;
+        const matchesSearch = item.name.toLowerCase().includes(filterText.toLowerCase()) ||
+                              item.description.toLowerCase().includes(filterText.toLowerCase());
+        return matchesCat && matchesSearch;
+      });
+
+      document.getElementById('component-count-badge').textContent = `${items.length} Items`;
+
+      list.innerHTML = items.map(item => `
+        <div data-add-type="${item.id}" class="library-card group p-2.5 rounded-xl bg-slate-900/75 hover:bg-sky-500/15 border ${item.isWireTool ? 'border-emerald-500/40' : 'border-slate-800'} hover:border-cyan-400/50 cursor-pointer transition flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-semibold ${item.isWireTool ? 'text-emerald-300' : 'text-slate-100'} group-hover:text-cyan-300 truncate">${item.name}</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">${item.voltageRating} • ${item.currentRating}</div>
+          </div>
+          <button class="shrink-0 w-7 h-7 rounded-lg bg-slate-950 group-hover:bg-cyan-500 text-cyan-400 group-hover:text-slate-950 flex items-center justify-center transition font-bold text-sm" title="${item.isWireTool ? 'Activate Wire Tool' : 'Add to 3D Workbench'}">
+            ${item.isWireTool ? '⚡' : '+'}
+          </button>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.library-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const type = card.getAttribute('data-add-type');
+          if (type === 'jumper_wire') {
+            activateWireGuidanceMode();
+          } else {
+            addComponentToScene(type);
+          }
+        });
+      });
+    }
+
+    function activateWireGuidanceMode(wireColor = null) {
+      if (wireColor) {
+        state.activeWireColor = wireColor;
+        document.querySelectorAll('.wire-color-btn').forEach(b => {
+          const match = b.getAttribute('data-wire-color') === wireColor;
+          b.classList.toggle('ring-2', match);
+          b.classList.toggle('ring-white', match);
+          b.classList.toggle('ring-offset-2', match);
+          b.classList.toggle('ring-offset-slate-950', match);
+        });
+      }
+      const banner = document.getElementById('wiring-banner');
+      document.getElementById('wiring-banner-text').textContent = 'Wire Tool Active: Click any + or - terminal pin on a 3D component to start wiring...';
+      banner.classList.remove('hidden');
+    }
+
+    function renderAddComponentsModal(filterText = '', category = 'all') {
+      const grid = document.getElementById('modal-components-grid');
+      if (!grid) return;
+
+      const items = Object.values(COMPONENT_CATALOG).filter(item => {
+        const matchesCat = category === 'all' || item.category === category;
+        const matchesSearch = item.name.toLowerCase().includes(filterText.toLowerCase()) ||
+                              item.description.toLowerCase().includes(filterText.toLowerCase());
+        return matchesCat && matchesSearch;
+      });
+
+      grid.innerHTML = items.map(item => `
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border ${item.isWireTool ? 'border-emerald-500/40' : 'border-slate-800'} hover:border-cyan-400/60 flex flex-col justify-between gap-3 transition">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded ${item.isWireTool ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'}">${item.category}</span>
+              <span class="text-[10px] font-mono text-slate-400">${item.voltageRating}</span>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white mt-2">${item.name}</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">${item.description}</p>
+          </div>
+          <button data-modal-add="${item.id}" class="w-full py-2 rounded-lg ${item.isWireTool ? 'bg-emerald-500 hover:bg-emerald-400' : 'bg-gradient-to-r from-cyan-500 to-sky-400 hover:opacity-95'} text-slate-950 font-display font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5">
+            <span>${item.isWireTool ? '⚡ Select Wire & Connect Pins' : '+ Add to Workbench'}</span>
+          </button>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('[data-modal-add]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.getAttribute('data-modal-add');
+          document.getElementById('add-components-modal').classList.add('hidden');
+          if (type === 'jumper_wire') {
+            activateWireGuidanceMode();
+          } else {
+            addComponentToScene(type);
+          }
+        });
+      });
+    }
+
+    function selectComponent(uid) {
+      state.selectedUid = uid;
+      if (uid) state.selectedWireId = null;
+      update3DVisualFeedback();
+      refreshInspector();
+    }
+
+    function refreshInspector() {
+      const emptyEl = document.getElementById('inspector-empty');
+      const contentEl = document.getElementById('inspector-content');
+
+      const comp = state.components.find(c => c.uid === state.selectedUid);
+      if (!comp) {
+        emptyEl.classList.remove('hidden');
+        contentEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+
+      const spec = COMPONENT_CATALOG[comp.type];
+      document.getElementById('insp-category').textContent = spec.category.toUpperCase();
+      document.getElementById('insp-name').textContent = spec.name;
+      document.getElementById('insp-desc').textContent = spec.description;
+
+      // Sync individual lock button UI
+      const inspLockBtn = document.getElementById('insp-lock');
+      if (inspLockBtn) {
+        const isLocked = !!comp.locked || state.isWorkspaceLocked;
+        inspLockBtn.className = isLocked
+          ? 'p-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300'
+          : 'p-1.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-700 text-slate-300';
+        inspLockBtn.innerHTML = `<i data-lucide="${isLocked ? 'lock' : 'unlock'}" class="w-4 h-4"></i>`;
+        inspLockBtn.title = comp.locked ? 'Unlock Component Position' : 'Lock Component Position';
+        lucide.createIcons({ nodes: [inspLockBtn] });
+      }
+
+      // Dynamic Interactive Component Controls
+      const controlsBox = document.getElementById('insp-controls');
+      let ctrlHtml = `<div class="text-[11px] font-mono uppercase text-cyan-300 font-semibold">Interactive Parameters</div>`;
+
+      if (comp.type === 'battery' || comp.type === 'battery_holder') {
+        ctrlHtml += `
+          <div>
+            <label class="text-xs text-slate-300 block mb-1.5">Supply Voltage: <span class="font-mono text-cyan-300 font-bold">${comp.props.voltage}V DC</span></label>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${[1.5, 3, 9, 12].map(v => `
+                <button data-set-volt="${v}" class="py-1.5 rounded-lg font-mono text-xs border ${comp.props.voltage === v ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400' : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-cyan-500'}">${v}V</button>
+              `).join('')}
+            </div>
+            <div class="mt-2.5 flex justify-between text-xs text-slate-400 font-mono">
+              <span>Capacity: ${comp.props.capacityMah} mAh</span>
+              <span>Ri: ${comp.props.internalResistance}Ω</span>
+            </div>
+          </div>
+        `;
+      } else if (comp.type === 'switch' || comp.type === 'push_button' || comp.type === 'relay') {
+        ctrlHtml += `
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-200 font-medium">Contact State:</span>
+            <button id="btn-toggle-switch" class="px-4 py-1.5 rounded-lg font-display font-bold text-xs uppercase tracking-wider transition ${comp.props.isOn ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30' : 'bg-slate-800 text-slate-300 border border-slate-600'}">
+              ${comp.props.isOn ? '● CLOSED (ON)' : '○ OPEN (OFF)'}
+            </button>
+          </div>
+        `;
+      } else if (comp.type === 'resistor' || comp.type === 'potentiometer') {
+        ctrlHtml += `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Resistance (Ω):</span>
+              <span class="font-mono text-amber-300 font-bold">${comp.props.resistance} Ω</span>
+            </div>
+            <input id="slider-resistance" type="range" min="10" max="2000" step="10" value="${comp.props.resistance}" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+        `;
+      } else if (comp.type === 'led_red' || comp.type === 'rgb_led') {
+        ctrlHtml += `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-300">Emitter Color:</span>
+              <div class="flex gap-1.5">
+                ${['#ff2a5f', '#00ff88', '#00e5ff', '#facc15', '#ffffff'].map(col => `
+                  <button data-led-col="${col}" style="background:${col}" class="w-5 h-5 rounded-full border border-white/40"></button>
+                `).join('')}
+              </div>
+            </div>
+            ${comp.props.burnedOut ? `
+              <button id="btn-repair-led" class="w-full py-1.5 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-200 text-xs font-semibold">
+                Replace Burned LED
+              </button>
+            ` : ''}
+          </div>
+        `;
+      } else if (comp.type === 'ldr' || comp.type === 'solar_panel') {
+        const val = comp.type === 'ldr' ? comp.props.lightLevel : comp.props.sunIntensity;
+        ctrlHtml += `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Ambient Light / Sun:</span>
+              <span class="font-mono text-amber-300 font-bold">${val}%</span>
+            </div>
+            <input id="slider-light" type="range" min="0" max="100" step="5" value="${val}" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+        `;
+      } else if (comp.type === 'thermistor') {
+        ctrlHtml += `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Temperature:</span>
+              <span class="font-mono text-rose-300 font-bold">${comp.props.tempC} °C</span>
+            </div>
+            <input id="slider-temp" type="range" min="0" max="100" step="5" value="${comp.props.tempC}" class="w-full accent-rose-400 cursor-pointer" />
+          </div>
+        `;
+      } else {
+        ctrlHtml += `<div class="text-xs text-slate-400">Rated: ${spec.voltageRating} • ${spec.currentRating}</div>`;
+      }
+
+      controlsBox.innerHTML = ctrlHtml;
+
+      // Bind dynamic control listeners
+      controlsBox.querySelectorAll('[data-set-volt]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          comp.props.voltage = Number(btn.getAttribute('data-set-volt'));
+          saveHistorySnapshot();
+          runCircuitSolver();
+          refreshInspector();
+        });
+      });
+
+      const toggleSwBtn = document.getElementById('btn-toggle-switch');
+      if (toggleSwBtn) {
+        toggleSwBtn.addEventListener('click', () => {
+          comp.props.isOn = !comp.props.isOn;
+          saveHistorySnapshot();
+          runCircuitSolver();
+          refreshInspector();
+        });
+      }
+
+      const resSlider = document.getElementById('slider-resistance');
+      if (resSlider) {
+        resSlider.addEventListener('input', (e) => {
+          comp.props.resistance = Number(e.target.value);
+          runCircuitSolver();
+          refreshInspector();
+        });
+      }
+
+      controlsBox.querySelectorAll('[data-led-col]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          comp.props.ledColor = btn.getAttribute('data-led-col');
+          update3DVisualFeedback();
+        });
+      });
+
+      const repairBtn = document.getElementById('btn-repair-led');
+      if (repairBtn) {
+        repairBtn.addEventListener('click', () => {
+          comp.props.burnedOut = false;
+          runCircuitSolver();
+          refreshInspector();
+        });
+      }
+
+      const lightSlider = document.getElementById('slider-light');
+      if (lightSlider) {
+        lightSlider.addEventListener('input', (e) => {
+          if (comp.type === 'ldr') comp.props.lightLevel = Number(e.target.value);
+          else comp.props.sunIntensity = Number(e.target.value);
+          runCircuitSolver();
+          refreshInspector();
+        });
+      }
+
+      const tempSlider = document.getElementById('slider-temp');
+      if (tempSlider) {
+        tempSlider.addEventListener('input', (e) => {
+          comp.props.tempC = Number(e.target.value);
+          runCircuitSolver();
+          refreshInspector();
+        });
+      }
+
+      // Populate Live Metrics
+      const r = comp.runtime;
+      let metricsHtml = `
+        <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+          <div class="text-[10px] text-slate-400">VOLTAGE</div>
+          <div class="text-cyan-300 font-bold">${r.voltage.toFixed(2)} V</div>
+        </div>
+        <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+          <div class="text-[10px] text-slate-400">CURRENT</div>
+          <div class="text-emerald-400 font-bold">${(r.current * 1000).toFixed(1)} mA</div>
+        </div>
+        <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+          <div class="text-[10px] text-slate-400">POWER</div>
+          <div class="text-amber-300 font-bold">${r.power.toFixed(2)} W</div>
+        </div>
+        <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-800">
+          <div class="text-[10px] text-slate-400">STATUS</div>
+          <div class="${r.active ? 'text-emerald-400' : 'text-slate-400'} font-bold">${r.active ? 'ENERGIZED' : 'IDLE'}</div>
+        </div>
+      `;
+
+      if (['dc_motor', 'servo_motor', 'stepper_motor'].includes(comp.type)) {
+        metricsHtml += `
+          <div class="col-span-2 bg-cyan-950/50 p-2 rounded-lg border border-cyan-500/30 flex justify-between items-center">
+            <span class="text-[11px] text-cyan-200">SHAFT SPEED (RPM):</span>
+            <span class="text-sm font-bold text-cyan-300">${r.rpm} RPM</span>
+          </div>
+        `;
+      }
+      document.getElementById('insp-metrics').innerHTML = metricsHtml;
+
+      // Populate Terminal Pinout & Wire Management
+      const termBox = document.getElementById('insp-terminals');
+      termBox.innerHTML = spec.terminals.map(t => {
+        const key = `${comp.uid}:${t.id}`;
+        const attached = state.wires.filter(w => w.from === key || w.to === key);
+        return `
+          <div class="flex items-center justify-between bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:#${t.color.toString(16).padStart(6, '0')}"></span>
+              <span class="font-mono text-slate-200">${t.label}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button data-quick-wire="${key}" class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30">
+                + Wire
+              </button>
+              ${attached.length > 0 ? `<span class="text-[10px] font-mono text-emerald-400">${attached.length} linked</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      termBox.querySelectorAll('[data-quick-wire]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-quick-wire');
+          handleTerminalClick(key, `${spec.name}`);
+        });
+      });
+    }
+
+    function renderSelectedWireInspector(wireId) {
+      const wire = state.wires.find(w => w.id === wireId);
+      if (!wire) return;
+      const emptyEl = document.getElementById('inspector-empty');
+      const contentEl = document.getElementById('inspector-content');
+      emptyEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+
+      document.getElementById('insp-category').textContent = 'CONDUCTOR WIRE';
+      document.getElementById('insp-name').textContent = 'Insulated Copper Jumper';
+      document.getElementById('insp-desc').textContent = `Connects ${wire.from} to ${wire.to}.`;
+      document.getElementById('insp-controls').innerHTML = `
+        <button id="btn-del-selected-wire" class="w-full py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-semibold">
+          Disconnect & Remove Wire
+        </button>
+      `;
+      document.getElementById('btn-del-selected-wire').addEventListener('click', () => {
+        removeWire(wireId);
+        refreshInspector();
+      });
+      document.getElementById('insp-metrics').innerHTML = `
+        <div class="col-span-2 bg-slate-900 p-2 rounded-lg border border-slate-800">
+          <span class="text-slate-400">Conducting Current: </span>
+          <span class="text-emerald-400 font-bold">${wire.active ? (wire.current * 1000).toFixed(1) + ' mA' : '0 mA (Idle)'}</span>
+        </div>
+      `;
+      document.getElementById('insp-terminals').innerHTML = '';
+    }
+
+    function loadTemplate(templateId) {
+      const tpl = CIRCUIT_TEMPLATES.find(t => t.id === templateId);
+      if (!tpl) return;
+
+      clear3DSceneObjects();
+      state.components = [];
+      state.wires = [];
+      state.selectedUid = null;
+      cancelWiringMode();
+
+      document.getElementById('project-name-input').value = tpl.title;
+
+      tpl.components.forEach(c => {
+        addComponentToScene(c.type, c.pos, c.rot, c.props, c.uid, false);
+      });
+      tpl.wires.forEach(w => {
+        addWireToScene(w.from, w.to, w.color, null, false);
+      });
+
+      state.isPowered = true;
+      syncPowerButtonUI();
+      saveHistorySnapshot();
+      runCircuitSolver();
+      refreshInspector();
+      document.getElementById('templates-modal').classList.add('hidden');
+    }
+
+    function renderTemplatesModal() {
+      const grid = document.getElementById('templates-grid');
+      grid.innerHTML = CIRCUIT_TEMPLATES.map(tpl => `
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-cyan-400/60 flex flex-col justify-between gap-3 transition">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">${tpl.difficulty}</span>
+              <span class="text-[10px] font-mono text-slate-400">${tpl.components.length} Parts</span>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white mt-2">${tpl.title}</h3>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">${tpl.desc}</p>
+          </div>
+          <button data-load-tpl="${tpl.id}" class="w-full py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 hover:opacity-95 text-slate-950 font-display font-bold text-xs uppercase tracking-wider transition">
+            Load into 3D Lab
+          </button>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('[data-load-tpl]').forEach(btn => {
+        btn.addEventListener('click', () => loadTemplate(btn.getAttribute('data-load-tpl')));
+      });
+    }
+
+    // =========================================================================
+    // 10. ELECTRO AI ELECTRONICS TEACHER (CONTEXT-AWARE DIAGNOSTICS & Q&A)
+    // =========================================================================
+    function generateElectroAIReply(userQuery) {
+      const q = userQuery.toLowerCase();
+
+      if (q.includes('diagnose') || q.includes('why') && (q.includes('not') || q.includes('work') || q.includes('spin'))) {
+        if (state.components.length === 0) {
+          return 'Your workbench is currently empty! Open <strong>Experiments</strong> in the top bar or click <strong>DC Battery Pack</strong>, <strong>Toggle Switch</strong>, and <strong>Brushed DC Motor</strong> in the left library to get started.';
+        }
+        if (!state.isPowered) {
+          return '⚡ Your circuit is built, but main lab power is currently <strong>OFF</strong>! Click the green <strong>POWER ON</strong> button at the bottom dock to energize your circuit.';
+        }
+        if (state.simMetrics.shortCircuit) {
+          return '🚨 <strong>Short Circuit Alert:</strong> Your Battery (+) terminal is wired directly to Battery (-) without a load! Disconnect one wire and place a <strong>DC Motor</strong>, <strong>Bulb</strong>, or <strong>Resistor</strong> in series.';
+        }
+        const openSwitches = state.components.filter(c => ['switch', 'push_button', 'relay'].includes(c.type) && !c.props.isOn);
+        if (openSwitches.length > 0 && state.simMetrics.current === 0) {
+          return `🔌 Your switch <strong>(${COMPONENT_CATALOG[openSwitches[0].type].name})</strong> is currently <strong>OPEN (OFF)</strong>, breaking the circuit loop. Click the switch on the 3D workbench and toggle it <strong>CLOSED (ON)</strong> in the Inspector!`;
+        }
+        if (state.simMetrics.current > 0) {
+          return `✅ Everything is operating normally! Voltage is <strong>${state.simMetrics.voltage.toFixed(1)}V</strong> and current is <strong>${(state.simMetrics.current * 1000).toFixed(0)}mA</strong>. ${state.simMetrics.explanation}`;
+        }
+        return '🔍 <strong>Open Circuit Detected:</strong> Make sure you have a complete closed loop starting from <strong>Battery (+VCC)</strong>, passing through your components, and returning to <strong>Battery (GND -)</strong>. Also verify LED/Diode polarity!';
+      }
+
+      if (q.includes('motor') && (q.includes('connect') || q.includes('how') || q.includes('switch'))) {
+        return `
+          <strong>Step-by-Step: Connecting a Battery, Switch & DC Motor</strong><br><br>
+          1. Connect <strong>Battery (+VCC)</strong> → <strong>Switch (IN)</strong> using a <span class="text-red-400">Red wire</span>.<br>
+          2. Connect <strong>Switch (OUT)</strong> → <strong>DC Motor (M+)</strong> using a <span class="text-yellow-300">Yellow wire</span>.<br>
+          3. Connect <strong>DC Motor (M-)</strong> → <strong>Battery (GND -)</strong> using a <span class="text-slate-300">Black wire</span>.<br>
+          4. Set the Switch to <strong>ON</strong> and press <strong>POWER ON</strong>.<br><br>
+          <code class="block bg-slate-950 p-2 rounded border border-slate-800 text-[10px] text-cyan-300">
+            [Battery +] ──▶ [Switch] ──▶ [DC Motor] ──▶ [Battery -]
+          </code>
+        `;
+      }
+
+      if (q.includes('led') && q.includes('resistor')) {
+        return `
+          <strong>Why LEDs Need Current-Limiting Resistors:</strong><br>
+          An LED has very low internal resistance once its forward threshold (~2.0V) is exceeded. Connecting a 9V battery directly across an LED drives excessive current (&gt;300mA), burning out the semiconductor junction.<br><br>
+          Using Ohm's Law: <code>R = (9V - 2V) / 0.02A = 350Ω</code> (a standard <strong>220Ω–330Ω</strong> resistor keeps it bright and safe!).
+        `;
+      }
+
+      if (q.includes('ohm') || q.includes('law') || q.includes('formula')) {
+        return `
+          <strong>Ohm's Law & Power Equations:</strong><br>
+          • <strong>Voltage (V)</strong> = Current (I) × Resistance (R)<br>
+          • <strong>Current (I)</strong> = Voltage (V) / Resistance (R)<br>
+          • <strong>Power (P)</strong> = Voltage (V) × Current (I)<br><br>
+          Try changing the Battery voltage (1.5V to 12V) in the Inspector and watch the motor RPM and current update in real time!
+        `;
+      }
+
+      return `
+        Great question! In <strong>ELECTROVERSE 3D</strong>, electricity requires a <strong>closed conductive loop</strong> from a positive source (+VCC) back to negative ground (GND -).<br><br>
+        Currently on your bench: <strong>${state.components.length} components</strong> and <strong>${state.wires.length} wires</strong> (${state.simMetrics.status}). Try asking me to <em>"Diagnose my circuit"</em> or load one of the 9 interactive labs from <strong>Experiments</strong>!
+      `;
+    }
+
+    function appendAIChatMessage(sender, htmlContent) {
+      const container = document.getElementById('ai-chat-messages');
+      const isUser = sender === 'user';
+      const msgDiv = document.createElement('div');
+      msgDiv.className = isUser
+        ? 'ml-6 bg-cyan-500/20 border border-cyan-400/40 rounded-xl p-2.5 text-cyan-100 leading-relaxed'
+        : 'mr-2 bg-slate-900/95 border border-sky-500/25 rounded-xl p-2.5 text-slate-200 leading-relaxed';
+      msgDiv.innerHTML = htmlContent;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // =========================================================================
+    // 11. EVENT BINDINGS & INITIALIZATION
+    // =========================================================================
+    function syncPowerButtonUI() {
+      const btn = document.getElementById('btn-power');
+      const txt = document.getElementById('btn-power-text');
+      if (state.isPowered) {
+        btn.className = 'px-4 py-2 rounded-xl font-display font-bold text-xs tracking-wider uppercase flex items-center gap-2 transition bg-rose-500 hover:bg-rose-400 text-white shadow-lg shadow-rose-500/30';
+        txt.textContent = 'POWER OFF';
+      } else {
+        btn.className = 'px-4 py-2 rounded-xl font-display font-bold text-xs tracking-wider uppercase flex items-center gap-2 transition bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25';
+        txt.textContent = 'POWER ON';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      initThreeJS();
+      renderComponentLibrary();
+      renderTemplatesModal();
+
+      // Load default starter experiment (Battery + Switch + DC Motor) so user immediately sees a working 3D lab
+      loadTemplate('motor_switch');
+
+      // Start 60FPS WebGL simulation loop
+      animate();
+
+      // Library Search & Category Filtering
+      let currentCat = 'all';
+      document.getElementById('component-search').addEventListener('input', (e) => {
+        renderComponentLibrary(e.target.value, currentCat);
+      });
+      document.querySelectorAll('.cat-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.cat-pill').forEach(p => {
+            p.className = 'cat-pill px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200';
+          });
+          pill.className = 'cat-pill active px-2 py-0.5 rounded text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+          currentCat = pill.getAttribute('data-cat');
+          renderComponentLibrary(document.getElementById('component-search').value, currentCat);
+        });
+      });
+
+      // Wire Color Selectors
+      document.querySelectorAll('.wire-color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.wire-color-btn').forEach(b => b.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-950'));
+          btn.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-950');
+          state.activeWireColor = btn.getAttribute('data-wire-color');
+        });
+      });
+
+      // Power, Pause, Reset, Speed, Electron Animation
+      document.getElementById('btn-power').addEventListener('click', () => {
+        state.isPowered = !state.isPowered;
+        state.isPaused = false;
+        syncPowerButtonUI();
+        runCircuitSolver();
+        refreshInspector();
+      });
+
+      document.getElementById('btn-pause').addEventListener('click', (e) => {
+        state.isPaused = !state.isPaused;
+        e.currentTarget.classList.toggle('border-amber-400', state.isPaused);
+        e.currentTarget.classList.toggle('text-amber-300', state.isPaused);
+      });
+
+      document.getElementById('btn-reset-sim').addEventListener('click', () => {
+        state.isPowered = false;
+        state.isPaused = false;
+        state.components.forEach(c => { if (c.props.burnedOut) c.props.burnedOut = false; });
+        syncPowerButtonUI();
+        runCircuitSolver();
+        refreshInspector();
+      });
+
+      document.getElementById('sim-speed').addEventListener('input', (e) => {
+        state.simSpeed = Number(e.target.value);
+        document.getElementById('sim-speed-val').textContent = `${state.simSpeed.toFixed(1)}x`;
+      });
+
+      document.getElementById('btn-flow-anim').addEventListener('click', (e) => {
+        state.showElectrons = !state.showElectrons;
+        e.currentTarget.classList.toggle('bg-cyan-500/20', state.showElectrons);
+        e.currentTarget.classList.toggle('border-cyan-500/40', state.showElectrons);
+        e.currentTarget.classList.toggle('text-cyan-300', state.showElectrons);
+      });
+
+      // Inspector Lock, Rotate & Delete Buttons
+      document.getElementById('insp-lock').addEventListener('click', () => {
+        const comp = state.components.find(c => c.uid === state.selectedUid);
+        if (!comp) return;
+        comp.locked = !comp.locked;
+        saveHistorySnapshot();
+        refreshInspector();
+      });
+
+      document.getElementById('insp-rotate').addEventListener('click', () => {
+        const comp = state.components.find(c => c.uid === state.selectedUid);
+        if (!comp || comp.locked || state.isWorkspaceLocked) return;
+        comp.rot = (comp.rot + Math.PI / 4) % (Math.PI * 2);
+        const group = componentMeshes.get(comp.uid);
+        if (group) group.rotation.y = comp.rot;
+        updateAllWiresGeometry();
+        saveHistorySnapshot();
+      });
+
+      document.getElementById('insp-delete').addEventListener('click', () => {
+        if (state.selectedUid) removeComponent(state.selectedUid);
+      });
+
+      // Top Toolbar: Undo, Redo, Save, Export, Clear, Templates Modal
+      document.getElementById('btn-undo').addEventListener('click', undo);
+      document.getElementById('btn-redo').addEventListener('click', redo);
+
+      document.getElementById('btn-save').addEventListener('click', () => {
+        autoSaveToLocal();
+        const statusEl = document.getElementById('save-status');
+        if (statusEl) statusEl.textContent = '● Saved to Browser!';
+      });
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const exportData = {
+          project: document.getElementById('project-name-input').value,
+          exportedAt: new Date().toISOString(),
+          telemetry: state.simMetrics,
+          components: state.components,
+          wires: state.wires
+        };
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${exportData.project.toLowerCase().replace(/\s+/g, '_')}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        clear3DSceneObjects();
+        state.components = [];
+        state.wires = [];
+        state.selectedUid = null;
+        cancelWiringMode();
+        saveHistorySnapshot();
+        runCircuitSolver();
+        refreshInspector();
+      });
+
+      document.getElementById('btn-templates-modal').addEventListener('click', () => {
+        document.getElementById('templates-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-templates').addEventListener('click', () => {
+        document.getElementById('templates-modal').classList.add('hidden');
+      });
+
+      // Add Electric Components & Wires Modal Bindings
+      renderAddComponentsModal();
+      let modalCat = 'all';
+      document.getElementById('btn-add-components-modal').addEventListener('click', () => {
+        renderAddComponentsModal(document.getElementById('modal-component-search').value, modalCat);
+        document.getElementById('add-components-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-add-components').addEventListener('click', () => {
+        document.getElementById('add-components-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-start-blank-project').addEventListener('click', () => {
+        clear3DSceneObjects();
+        state.components = [];
+        state.wires = [];
+        state.selectedUid = null;
+        state.isPowered = false;
+        syncPowerButtonUI();
+        cancelWiringMode();
+        document.getElementById('project-name-input').value = 'Custom Circuit Project';
+        saveHistorySnapshot();
+        runCircuitSolver();
+        refreshInspector();
+      });
+      document.getElementById('modal-component-search').addEventListener('input', (e) => {
+        renderAddComponentsModal(e.target.value, modalCat);
+      });
+      document.querySelectorAll('.modal-cat-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.modal-cat-pill').forEach(p => {
+            p.className = 'modal-cat-pill px-3 py-1 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 border border-slate-800 hover:text-white';
+          });
+          pill.className = 'modal-cat-pill active px-3 py-1 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+          modalCat = pill.getAttribute('data-modal-cat');
+          renderAddComponentsModal(document.getElementById('modal-component-search').value, modalCat);
+        });
+      });
+      document.querySelectorAll('.modal-wire-pick').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const color = btn.getAttribute('data-pick-wire');
+          document.getElementById('add-components-modal').classList.add('hidden');
+          activateWireGuidanceMode(color);
+        });
+      });
+
+      // Responsive Mobile Drawers
+      document.getElementById('btn-toggle-left').addEventListener('click', () => {
+        document.getElementById('left-sidebar').classList.toggle('-translate-x-full');
+      });
+      document.getElementById('btn-toggle-right').addEventListener('click', () => {
+        document.getElementById('right-sidebar').classList.toggle('translate-x-full');
+      });
+
+      // Camera & HUD Controls
+      document.getElementById('cam-reset').addEventListener('click', () => {
+        camera.position.set(0, 9.5, 11.5);
+        controls.target.set(0, 0, 0);
+        controls.update();
+      });
+      document.getElementById('cam-top').addEventListener('click', () => {
+        camera.position.set(0, 15, 0.01);
+        controls.target.set(0, 0, 0);
+        controls.update();
+      });
+      document.getElementById('toggle-labels').addEventListener('click', (e) => {
+        state.showLabels = !state.showLabels;
+        e.currentTarget.classList.toggle('bg-sky-500/20', state.showLabels);
+        e.currentTarget.classList.toggle('text-cyan-300', state.showLabels);
+      });
+
+      const toggleWorkspaceLock = () => {
+        state.isWorkspaceLocked = !state.isWorkspaceLocked;
+        if (state.isWorkspaceLocked && draggedComponent) {
+          draggedComponent = null;
+          controls.enabled = true;
+        }
+        // Freeze 360-degree camera rotation & panning while allowing zoom
+        controls.enableRotate = !state.isWorkspaceLocked;
+        controls.enablePan = !state.isWorkspaceLocked;
+
+        const btn = document.getElementById('btn-lock-workspace');
+        btn.className = state.isWorkspaceLocked
+          ? 'p-2 rounded-lg bg-amber-500/25 border border-amber-400/50 text-amber-300 transition'
+          : 'p-2 rounded-lg hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 transition';
+        btn.innerHTML = `<i data-lucide="${state.isWorkspaceLocked ? 'lock' : 'unlock'}" class="w-4 h-4"></i>`;
+
+        const hudLockBtn = document.getElementById('hud-lock-moving');
+        if (hudLockBtn) {
+          hudLockBtn.className = state.isWorkspaceLocked
+            ? 'glass-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5 pointer-events-auto text-xs font-semibold border-amber-400/60 bg-amber-500/20 text-amber-200 transition'
+            : 'glass-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5 pointer-events-auto text-xs font-medium text-slate-200 hover:border-amber-400/50 transition';
+          hudLockBtn.innerHTML = `<i data-lucide="${state.isWorkspaceLocked ? 'lock' : 'unlock'}" class="w-3.5 h-3.5 text-amber-400"></i><span>Lock 360° View: ${state.isWorkspaceLocked ? 'ON' : 'OFF'}</span>`;
+        }
+
+        const dockLockBtn = document.getElementById('dock-lock-moving');
+        if (dockLockBtn) {
+          dockLockBtn.className = state.isWorkspaceLocked
+            ? 'px-2.5 py-1.5 rounded-lg bg-amber-500/25 border border-amber-400/60 text-amber-200 text-xs font-semibold flex items-center gap-1.5 transition'
+            : 'px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition';
+          dockLockBtn.innerHTML = `<i data-lucide="${state.isWorkspaceLocked ? 'lock' : 'unlock'}" class="w-3.5 h-3.5 text-amber-400"></i><span>${state.isWorkspaceLocked ? 'Unlock 360° Moving' : 'Lock 360° Moving'}</span>`;
+        }
+
+        lucide.createIcons();
+        refreshInspector();
+      };
+      document.getElementById('btn-lock-workspace').addEventListener('click', toggleWorkspaceLock);
+      document.getElementById('hud-lock-moving').addEventListener('click', toggleWorkspaceLock);
+      document.getElementById('dock-lock-moving').addEventListener('click', toggleWorkspaceLock);
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+      document.getElementById('btn-cancel-wire').addEventListener('click', cancelWiringMode);
+      document.getElementById('btn-close-diag').addEventListener('click', () => {
+        document.getElementById('diagnostic-alert').classList.add('hidden');
+      });
+
+      // Inspector & ELECTRO AI Tabs
+      const switchRightTab = (tabName) => {
+        const isAI = tabName === 'ai';
+        document.getElementById('panel-inspector').classList.toggle('hidden', isAI);
+        document.getElementById('panel-ai').classList.toggle('hidden', !isAI);
+
+        document.getElementById('tab-inspector').className = !isAI
+          ? 'flex-1 py-2.5 text-xs font-display font-bold uppercase tracking-wider text-cyan-300 border-b-2 border-cyan-400 bg-cyan-500/5 flex items-center justify-center gap-1.5'
+          : 'flex-1 py-2.5 text-xs font-display font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5';
+
+        document.getElementById('tab-ai').className = isAI
+          ? 'flex-1 py-2.5 text-xs font-display font-bold uppercase tracking-wider text-emerald-300 border-b-2 border-emerald-400 bg-emerald-500/5 flex items-center justify-center gap-1.5'
+          : 'flex-1 py-2.5 text-xs font-display font-bold uppercase tracking-wider text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5';
+      };
+
+      document.getElementById('tab-inspector').addEventListener('click', () => switchRightTab('inspector'));
+      document.getElementById('tab-ai').addEventListener('click', () => switchRightTab('ai'));
+      document.getElementById('btn-ai-toggle').addEventListener('click', () => {
+        document.getElementById('right-sidebar').classList.remove('translate-x-full');
+        switchRightTab('ai');
+      });
+
+      document.getElementById('ai-chat-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('ai-chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+        appendAIChatMessage('user', text);
+        input.value = '';
+        setTimeout(() => {
+          appendAIChatMessage('ai', generateElectroAIReply(text));
+        }, 180);
+      });
+
+      document.querySelectorAll('.ai-quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const text = btn.textContent.trim();
+          appendAIChatMessage('user', text);
+          setTimeout(() => {
+            appendAIChatMessage('ai', generateElectroAIReply(text));
+          }, 180);
+        });
+      });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        if (e.key === 'Escape') cancelWiringMode();
+        if (e.key.toLowerCase() === 'l') toggleWorkspaceLock();
+        if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedUid) removeComponent(state.selectedUid);
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+        if (e.key === ' ') {
+          e.preventDefault();
+          const comp = state.components.find(c => c.uid === state.selectedUid);
+          if (comp && ['switch', 'push_button', 'relay'].includes(comp.type)) {
+            comp.props.isOn = !comp.props.isOn;
+            saveHistorySnapshot();
+            runCircuitSolver();
+            refreshInspector();
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
